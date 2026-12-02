@@ -1,0 +1,957 @@
+{
+  "project": "STRATCOM C2 STUDIO v8.8",
+  "architecture": "CMO (Sensors, ROE/EMCON, Ballistic/SAM Combat & Point Defense) x CO2 (Order Delay, Prep Time, HQ Auto-Planning, Requisition) + Dynamic Weather/Disasters",
+  "mapSpec": {
+    "provider": "ESRI World Imagery IR & World Topography 2026",
+    "offlineTarget": "MapLibre GL + Vietnam 2026 PMTiles + SRTM DEM"
+  },
+  "campaignRules": {
+    "minControlPct": 60,
+    "maxCivLoss": 250,
+    "winByElimination": true,
+    "loseOnCoreWipe": true
+  },
+  "weatherSystem": {
+    "current": {
+      "state": "CLEAR",
+      "autoCycle": true,
+      "nextChangeSec": 17998.772899999996,
+      "stormCenter": null,
+      "disasterTickSec": 0
+    },
+    "profiles": {
+      "CLEAR": {
+        "id": "CLEAR",
+        "code": "CLEAR",
+        "name": "Quang đãng",
+        "severity": "NORMAL",
+        "color": "#A7D15A",
+        "overlayCls": "",
+        "tempC": 28,
+        "windKmh": 12,
+        "visKm": "15+ km",
+        "landSpd": 1,
+        "airSpd": 1,
+        "seaSpd": 1,
+        "radarMult": 1,
+        "accMult": 1,
+        "fuelMult": 1,
+        "prepMult": 1,
+        "supplyMult": 1,
+        "airHazard": false,
+        "seaHazard": false,
+        "landHazard": false,
+        "desc": "Điều kiện khí tượng lý tưởng cho tác chiến hiệp đồng binh chủng, trinh sát quang học và không kích chính xác."
+      },
+      "OVERCAST": {
+        "id": "OVERCAST",
+        "code": "OVCST",
+        "name": "Nhiều mây / Gió mùa",
+        "severity": "NORMAL",
+        "color": "#CBD5E1",
+        "overlayCls": "",
+        "tempC": 24,
+        "windKmh": 26,
+        "visKm": "10 km",
+        "landSpd": 0.95,
+        "airSpd": 0.94,
+        "seaSpd": 0.92,
+        "radarMult": 0.94,
+        "accMult": 0.95,
+        "fuelMult": 1.06,
+        "prepMult": 1.05,
+        "supplyMult": 0.95,
+        "airHazard": false,
+        "seaHazard": false,
+        "landHazard": false,
+        "desc": "Mây thấp và gió mùa tăng nhẹ. Ảnh hưởng không đáng kể đến cơ động nhưng tiêu hao nhiên liệu tăng nhẹ."
+      },
+      "FOG": {
+        "id": "FOG",
+        "code": "FOG",
+        "name": "Sương mù dày đặc",
+        "severity": "WARN",
+        "color": "#FCD34D",
+        "overlayCls": "wx-fog",
+        "tempC": 19,
+        "windKmh": 9,
+        "visKm": "0.8 km",
+        "landSpd": 0.8,
+        "airSpd": 0.84,
+        "seaSpd": 0.82,
+        "radarMult": 0.65,
+        "accMult": 0.8,
+        "fuelMult": 1.08,
+        "prepMult": 1.15,
+        "supplyMult": 0.85,
+        "airHazard": false,
+        "seaHazard": false,
+        "landHazard": false,
+        "desc": "Tầm nhìn hạn chế cực mạnh, suy giảm tín hiệu trinh sát & Radar (-35%), giảm độ chính xác hỏa lực (-20%)."
+      },
+      "HEAVY_RAIN": {
+        "id": "HEAVY_RAIN",
+        "code": "RAIN",
+        "name": "Mưa lớn kéo dài",
+        "severity": "WARN",
+        "color": "#38BDF8",
+        "overlayCls": "wx-rain",
+        "tempC": 22,
+        "windKmh": 42,
+        "visKm": "3.0 km",
+        "landSpd": 0.7,
+        "airSpd": 0.76,
+        "seaSpd": 0.82,
+        "radarMult": 0.76,
+        "accMult": 0.84,
+        "fuelMult": 1.25,
+        "prepMult": 1.25,
+        "supplyMult": 0.75,
+        "airHazard": false,
+        "seaHazard": false,
+        "landHazard": false,
+        "desc": "Mặt đất lầy lội làm chậm bộ binh & xe tăng (-30%), thời gian triển khai lâu hơn và tiêu hao nhiên liệu tăng +25%."
+      },
+      "TYPHOON": {
+        "id": "TYPHOON",
+        "code": "TYPHOON",
+        "name": "Bão cấp 12+ (Thiên tai)",
+        "severity": "DISASTER",
+        "color": "#F87171",
+        "overlayCls": "wx-typhoon",
+        "tempC": 23,
+        "windKmh": 135,
+        "visKm": "0.5 km",
+        "landSpd": 0.58,
+        "airSpd": 0.45,
+        "seaSpd": 0.48,
+        "radarMult": 0.52,
+        "accMult": 0.62,
+        "fuelMult": 1.55,
+        "prepMult": 1.55,
+        "supplyMult": 0.55,
+        "airHazard": true,
+        "seaHazard": true,
+        "landHazard": false,
+        "desc": "THIÊN TAI NGUY HIỂM: Cấm xuất kích Không quân (máy bay đang bay tự RTB tránh bão), sóng biển dữ dội gây hư hại tàu nổi, Radar nhiễu nặng (-48%)."
+      },
+      "FLASH_FLOOD": {
+        "id": "FLASH_FLOOD",
+        "code": "FLOOD",
+        "name": "Lũ quét & Ngập lụt (Thiên tai)",
+        "severity": "DISASTER",
+        "color": "#FB923C",
+        "overlayCls": "wx-flood",
+        "tempC": 21,
+        "windKmh": 48,
+        "visKm": "2.0 km",
+        "landSpd": 0.4,
+        "airSpd": 0.78,
+        "seaSpd": 0.85,
+        "radarMult": 0.78,
+        "accMult": 0.82,
+        "fuelMult": 1.6,
+        "prepMult": 1.5,
+        "supplyMult": 0.5,
+        "airHazard": false,
+        "seaHazard": false,
+        "landHazard": true,
+        "desc": "THIÊN TAI MẶT ĐẤT: Chia cắt giao thông, tốc độ Lục quân & Tiếp vận giảm mạnh (-60%), nguy cơ hư hại khí tài cơ giới và phát sinh thương vong dân sự."
+      }
+    }
+  },
+  "simulationState": {
+    "time": "01/12/2026 08:00:47",
+    "scenario": "PHÒNG THỦ TUYẾN ĐÀ NẴNG - HOÀNG SA",
+    "budgetB": 12500,
+    "losses": {
+      "civDead": 0,
+      "civInjured": 0,
+      "civLogs": [],
+      "milKia": 0,
+      "milHeavy": 0,
+      "milLight": 0,
+      "vehLand": 0,
+      "vehAir": 0,
+      "vehSea": 0,
+      "vehLogs": [],
+      "enemyKia": 30,
+      "enemyWia": 30,
+      "enemyVeh": 0,
+      "enemyLogs": [
+        {
+          "time": "01/12/2026 08:00:47",
+          "target": "OPFOR-DDG1",
+          "detail": "Bị GEPARD-011 đánh trúng (+11 KIA, +10 WIA)"
+        },
+        {
+          "time": "01/12/2026 08:00:43",
+          "target": "OPFOR-DDG1",
+          "detail": "Bị GEPARD-011 đánh trúng (+8 KIA, +13 WIA)"
+        },
+        {
+          "time": "01/12/2026 08:00:39",
+          "target": "OPFOR-DDG1",
+          "detail": "Bị GEPARD-011 đánh trúng (+11 KIA, +7 WIA)"
+        }
+      ]
+    }
+  },
+  "strategicBases": [
+    {
+      "code": "AB-DAD",
+      "name": "Sân bay Quân sự Đà Nẵng",
+      "type": "air",
+      "lat": 16.043,
+      "lng": 108.199
+    },
+    {
+      "code": "NB-TSA",
+      "name": "Quân cảng Tiên Sa - Sơn Trà",
+      "type": "sea",
+      "lat": 16.122,
+      "lng": 108.221
+    },
+    {
+      "code": "AB-KEP",
+      "name": "Sân bay Quân sự Kép (Bắc Giang)",
+      "type": "air",
+      "lat": 21.397,
+      "lng": 106.266
+    },
+    {
+      "code": "NB-HPH",
+      "name": "Quân cảng Hải Phòng (Vùng 1 HQ)",
+      "type": "sea",
+      "lat": 20.844,
+      "lng": 106.795
+    },
+    {
+      "code": "AB-BHA",
+      "name": "Sân bay Quân sự Biên Hòa",
+      "type": "air",
+      "lat": 10.976,
+      "lng": 106.818
+    },
+    {
+      "code": "NB-CRN",
+      "name": "Căn cứ Liên hợp Cam Ranh",
+      "type": "both",
+      "lat": 11.998,
+      "lng": 109.219
+    }
+  ],
+  "units": [
+    {
+      "id": "u-hq305",
+      "name": "BCH Sư đoàn Bộ binh 305 (HQ)",
+      "callsign": "HQ-305",
+      "side": "friendly",
+      "domain": "land",
+      "code": "HQ",
+      "lat": 16.035,
+      "lng": 108.175,
+      "homeLat": 16.035,
+      "homeLng": 108.175,
+      "speedKmh": 35,
+      "altText": "",
+      "radarKm": 55,
+      "weaponRangeKm": 12,
+      "roe": "TIGHT",
+      "emcon": "ACTIVE",
+      "hp": 100,
+      "fireCooldownSec": 0,
+      "status": "Trực chỉ huy tác chiến (CO2 AI)",
+      "order": "Điều phối phòng thủ tuyến Đà Nẵng - Quảng Nam",
+      "target": null,
+      "attackTargetId": null,
+      "orderDelaySec": 0,
+      "prepTotalSec": 0,
+      "prepRemSec": 0,
+      "prepStage": "",
+      "ammoPct": 92,
+      "fuelPct": 87.99082245557382,
+      "foodPct": 93.99541122777546,
+      "medPct": 90,
+      "burnRate": "Thấp (0.6%/h)",
+      "equipment": [
+        "Xe chỉ huy tham mưu bọc thép",
+        "Đài thông tin vệ tinh & vô tuyến sóng ngắn",
+        "Tổ trinh sát & tác chiến điện tử"
+      ]
+    },
+    {
+      "id": "u-bb1",
+      "name": "Tiểu đoàn Bộ binh 1 (Trung đoàn 1)",
+      "callsign": "RONG-1",
+      "side": "friendly",
+      "domain": "land",
+      "code": "INF",
+      "lat": 15.985,
+      "lng": 108.145,
+      "homeLat": 15.985,
+      "homeLng": 108.145,
+      "speedKmh": 4.5,
+      "altText": "",
+      "radarKm": 16,
+      "weaponRangeKm": 8,
+      "roe": "FREE",
+      "emcon": "ACTIVE",
+      "hp": 100,
+      "fireCooldownSec": 0,
+      "status": "Đang chuẩn bị triển khai",
+      "order": "Cơ động chốt chặn tuyến Hòa Vang - QL14B",
+      "target": {
+        "lat": 15.945,
+        "lng": 108.185
+      },
+      "attackTargetId": null,
+      "orderDelaySec": 0,
+      "prepTotalSec": 1200,
+      "prepRemSec": 372.80120000001745,
+      "prepStage": "Kiểm tra cơ số đạn & triển khai đội hình hành quân bộ",
+      "ammoPct": 84,
+      "fuelPct": 82,
+      "foodPct": 88,
+      "medPct": 79,
+      "burnRate": "Trung bình (1.9%/h)",
+      "equipment": [
+        "540 súng trường STV-380",
+        "14 xe tải Kamaz-4326",
+        "6 súng cối 82mm",
+        "Tổ chống tăng B41 / SPG-9"
+      ]
+    },
+    {
+      "id": "u-arm1",
+      "name": "Tiểu đoàn Tăng Thiết giáp T-90S",
+      "callsign": "THEP-301",
+      "side": "friendly",
+      "domain": "land",
+      "code": "ARM",
+      "lat": 15.93,
+      "lng": 108.205,
+      "homeLat": 15.93,
+      "homeLng": 108.205,
+      "speedKmh": 48,
+      "altText": "",
+      "radarKm": 22,
+      "weaponRangeKm": 12,
+      "roe": "FREE",
+      "emcon": "ACTIVE",
+      "hp": 100,
+      "fireCooldownSec": 0,
+      "status": "Sẵn sàng phản kích cơ động",
+      "order": "Chờ lệnh phản đột kích hướng Điện Bàn",
+      "target": null,
+      "attackTargetId": null,
+      "orderDelaySec": 0,
+      "prepTotalSec": 0,
+      "prepRemSec": 0,
+      "prepStage": "",
+      "ammoPct": 90,
+      "fuelPct": 84.99082245557382,
+      "foodPct": 90.99541122777546,
+      "medPct": 88,
+      "burnRate": "Cao (3.4%/h)",
+      "equipment": [
+        "31 Xe tăng chiến đấu chủ lực T-90S",
+        "10 Xe chiến đấu bộ binh BMP-2",
+        "Hệ thống phòng vệ chủ động Shtora-1"
+      ]
+    },
+    {
+      "id": "u-sam1",
+      "name": "Tiểu đoàn Tên lửa Phòng không S-300PMU1",
+      "callsign": "SAM-300",
+      "side": "friendly",
+      "domain": "land",
+      "code": "SAM",
+      "lat": 16.075,
+      "lng": 108.155,
+      "homeLat": 16.075,
+      "homeLng": 108.155,
+      "speedKmh": 25,
+      "altText": "",
+      "radarKm": 165,
+      "weaponRangeKm": 150,
+      "roe": "FREE",
+      "emcon": "ACTIVE",
+      "hp": 100,
+      "fireCooldownSec": 28,
+      "status": "Trực chiến phòng không khu vực",
+      "order": "Bảo vệ vùng trời Đà Nẵng - Sơn Trà (Tự động đánh chặn)",
+      "target": null,
+      "attackTargetId": null,
+      "orderDelaySec": 0,
+      "prepTotalSec": 0,
+      "prepRemSec": 0,
+      "prepStage": "",
+      "ammoPct": 0,
+      "fuelPct": 90.99082245557382,
+      "foodPct": 94.99541122777546,
+      "medPct": 94,
+      "burnRate": "Thấp (0.5%/h)",
+      "equipment": [
+        "6 Xe phóng tự hành 5P85SE",
+        "24 Đạn tên lửa 48N6E2",
+        "Radar cảnh giới 64N6E & dẫn bắn 30N6E1"
+      ],
+      "pdCooldownSec": 0
+    },
+    {
+      "id": "u-log1",
+      "name": "Đại đội Vận tải Hậu cần Cơ động",
+      "callsign": "LOG-01",
+      "side": "friendly",
+      "domain": "land",
+      "code": "SUP",
+      "lat": 16.052,
+      "lng": 108.13,
+      "homeLat": 16.052,
+      "homeLng": 108.13,
+      "speedKmh": 56,
+      "altText": "",
+      "radarKm": 12,
+      "weaponRangeKm": 2,
+      "roe": "HOLD",
+      "emcon": "PASSIVE",
+      "hp": 100,
+      "fireCooldownSec": 0,
+      "status": "Sẵn sàng tiếp vận",
+      "order": "Trực tiếp vận cơ động tuyến sau tại Tổng kho",
+      "target": null,
+      "attackTargetId": null,
+      "supplyMission": null,
+      "orderDelaySec": 0,
+      "prepTotalSec": 0,
+      "prepRemSec": 0,
+      "prepStage": "",
+      "ammoPct": 100,
+      "fuelPct": 95.99082245557382,
+      "foodPct": 99.99541122777546,
+      "medPct": 100,
+      "burnRate": "Thấp (0.9%/h)",
+      "equipment": [
+        "18 Xe tải vận tải Kamaz-4326",
+        "4 Xe bồn nhiên liệu 10.000L",
+        "2 Xe cứu thương & sửa chữa lưu động"
+      ]
+    },
+    {
+      "id": "u-air1",
+      "name": "Biên đội Tiêm kích Su-30MK2 (Trung đoàn 929)",
+      "callsign": "VIPER-1",
+      "side": "friendly",
+      "domain": "air",
+      "code": "AIR",
+      "lat": 16.043,
+      "lng": 108.199,
+      "homeLat": 16.043,
+      "homeLng": 108.199,
+      "speedKmh": 920,
+      "altText": "[8500M]",
+      "radarKm": 155,
+      "weaponRangeKm": 110,
+      "roe": "FREE",
+      "emcon": "ACTIVE",
+      "hp": 100,
+      "fireCooldownSec": 0,
+      "status": "Đang chuẩn bị xuất kích",
+      "order": "Tuần tra đánh chặn trên vùng biển Đà Nẵng",
+      "target": {
+        "lat": 16.25,
+        "lng": 108.85
+      },
+      "attackTargetId": null,
+      "orderDelaySec": 0,
+      "prepTotalSec": 900,
+      "prepRemSec": 192.8011999999896,
+      "prepStage": "Nạp nhiên liệu Jet A-1 & treo tên lửa R-77 / Kh-31A",
+      "ammoPct": 100,
+      "fuelPct": 98,
+      "foodPct": 100,
+      "medPct": 100,
+      "burnRate": "Rất cao (18.5%/h)",
+      "equipment": [
+        "4 Tiêm kích đa năng Su-30MK2",
+        "16 Tên lửa đối không R-77",
+        "8 Tên lửa diệt hạm siêu âm Kh-31A"
+      ]
+    },
+    {
+      "id": "u-ffg1",
+      "name": "Biên đội Khinh hạm Gepard 3.9 (HQ-011)",
+      "callsign": "GEPARD-011",
+      "side": "friendly",
+      "domain": "sea",
+      "code": "FFG",
+      "lat": 16.14,
+      "lng": 108.42,
+      "homeLat": 16.122,
+      "homeLng": 108.221,
+      "speedKmh": 48,
+      "altText": "[SURF]",
+      "radarKm": 140,
+      "weaponRangeKm": 120,
+      "roe": "FREE",
+      "emcon": "ACTIVE",
+      "hp": 100,
+      "fireCooldownSec": 25,
+      "status": "Tuần tra cảnh giới mặt biển",
+      "order": "Kiểm soát vùng biển ngoài khơi Sơn Trà",
+      "target": null,
+      "attackTargetId": null,
+      "orderDelaySec": 0,
+      "prepTotalSec": 0,
+      "prepRemSec": 0,
+      "prepStage": "",
+      "ammoPct": 22,
+      "fuelPct": 83.99082245557382,
+      "foodPct": 89.99541122777546,
+      "medPct": 89,
+      "burnRate": "Trung bình (2.2%/h)",
+      "equipment": [
+        "2 Khinh hạm Gepard 3.9",
+        "16 Tên lửa chống hạm Kh-35UE Uran-E",
+        "Tổ hợp pháo-tên lửa phòng không Palma"
+      ],
+      "pdCooldownSec": 8.516700000000021
+    },
+    {
+      "id": "u-ssk1",
+      "name": "Tàu ngầm Kilo 636 (HQ-182 Hồ Chí Minh)",
+      "callsign": "KILO-182",
+      "side": "friendly",
+      "domain": "sub",
+      "code": "SSK",
+      "lat": 16.24,
+      "lng": 108.58,
+      "homeLat": 16.122,
+      "homeLng": 108.221,
+      "speedKmh": 34,
+      "altText": "[-120M]",
+      "radarKm": 85,
+      "weaponRangeKm": 140,
+      "roe": "FREE",
+      "emcon": "PASSIVE",
+      "hp": 100,
+      "fireCooldownSec": 25,
+      "status": "Lặn bí mật phục kích chống hạm",
+      "order": "Phục kích tuyến tiếp cận biển Đà Nẵng",
+      "target": null,
+      "attackTargetId": null,
+      "orderDelaySec": 0,
+      "prepTotalSec": 0,
+      "prepRemSec": 0,
+      "prepStage": "",
+      "ammoPct": 40,
+      "fuelPct": 91.99082245557382,
+      "foodPct": 87.99541122777546,
+      "medPct": 95,
+      "burnRate": "Thấp (0.8%/h)",
+      "equipment": [
+        "Tàu ngầm điện-diesel Kilo 636",
+        "Tên lửa hành trình Kalibr-PL (3M-54E)",
+        "18 Ngư lôi hạng nặng 533mm"
+      ]
+    },
+    {
+      "id": "u-hostile-1",
+      "name": "Biên đội Khu trục Tên lửa Đối phương",
+      "callsign": "OPFOR-DDG1",
+      "side": "hostile",
+      "domain": "sea",
+      "code": "DDG",
+      "lat": 16.218557128292016,
+      "lng": 108.7740481542048,
+      "homeLat": 16.22,
+      "homeLng": 108.78,
+      "speedKmh": 50,
+      "altText": "[SURF]",
+      "radarKm": 160,
+      "weaponRangeKm": 115,
+      "roe": "FREE",
+      "emcon": "ACTIVE",
+      "hp": 12,
+      "fireCooldownSec": 25,
+      "detected": true,
+      "status": "Đang cơ động áp sát vùng biển Sơn Trà",
+      "order": "Trinh sát vũ trang & gây sức ép bờ biển",
+      "target": {
+        "lat": 16.14,
+        "lng": 108.45
+      },
+      "attackTargetId": null,
+      "orderDelaySec": 0,
+      "prepTotalSec": 0,
+      "prepRemSec": 0,
+      "prepStage": "",
+      "ammoPct": 35,
+      "fuelPct": 89.99082245557382,
+      "foodPct": 94.99541122777546,
+      "medPct": 95,
+      "burnRate": "N/A",
+      "equipment": [
+        "Tàu khu trục tên lửa phòng không",
+        "Tên lửa hành trình đối hải / đối đất",
+        "Trực thăng săn ngầm trên hạm"
+      ]
+    },
+    {
+      "id": "u-hostile-2",
+      "name": "Biên đội Tiêm kích & UAV Trinh sát Đối phương",
+      "callsign": "OPFOR-AIR1",
+      "side": "hostile",
+      "domain": "air",
+      "code": "AIR",
+      "lat": 16.43518012573438,
+      "lng": 109.022516773472,
+      "homeLat": 16.48,
+      "homeLng": 109.12,
+      "speedKmh": 880,
+      "altText": "[10500M]",
+      "radarKm": 150,
+      "weaponRangeKm": 95,
+      "roe": "FREE",
+      "emcon": "ACTIVE",
+      "hp": 100,
+      "fireCooldownSec": 25,
+      "detected": true,
+      "status": "Bay tuần tra trinh sát điện tử",
+      "order": "Tiếp cận không phận Đà Nẵng",
+      "target": {
+        "lat": 16.08,
+        "lng": 108.25
+      },
+      "attackTargetId": null,
+      "orderDelaySec": 0,
+      "prepTotalSec": 0,
+      "prepRemSec": 0,
+      "prepStage": "",
+      "ammoPct": 32,
+      "fuelPct": 85.75745061110585,
+      "foodPct": 99.99541122777546,
+      "medPct": 100,
+      "burnRate": "N/A",
+      "equipment": [
+        "Tiêm kích đa năng hạng nặng",
+        "UAV trinh sát tầm xa",
+        "Tên lửa không đối không tầm xa"
+      ]
+    }
+  ],
+  "controlZones": [
+    {
+      "id": "cz-dn",
+      "name": "TP. Đà Nẵng (Khu vực Phòng thủ Trọng điểm)",
+      "controlPct": 100,
+      "coords": [
+        [
+          16.19,
+          108.05
+        ],
+        [
+          16.16,
+          108.31
+        ],
+        [
+          15.96,
+          108.28
+        ],
+        [
+          15.95,
+          108.03
+        ]
+      ]
+    },
+    {
+      "id": "cz-db",
+      "name": "TX. Điện Bàn & Bắc Quảng Nam",
+      "controlPct": 100,
+      "coords": [
+        [
+          15.95,
+          108.08
+        ],
+        [
+          15.96,
+          108.33
+        ],
+        [
+          15.78,
+          108.38
+        ],
+        [
+          15.79,
+          108.12
+        ]
+      ]
+    },
+    {
+      "id": "cz-st",
+      "name": "Vùng biển Cửa ngõ Đà Nẵng - Sơn Trà",
+      "controlPct": 100,
+      "coords": [
+        [
+          16.38,
+          108.25
+        ],
+        [
+          16.38,
+          108.72
+        ],
+        [
+          15.92,
+          108.72
+        ],
+        [
+          15.92,
+          108.32
+        ]
+      ]
+    },
+    {
+      "id": "cz-hs",
+      "name": "Vùng biển Ngoại khơi Đông Hoàng Sa",
+      "controlPct": 0,
+      "coords": [
+        [
+          16.55,
+          108.74
+        ],
+        [
+          16.55,
+          109.45
+        ],
+        [
+          15.9,
+          109.45
+        ],
+        [
+          15.9,
+          108.74
+        ]
+      ]
+    }
+  ],
+  "alifeAndMilitiaZones": [
+    {
+      "id": "az-dn",
+      "name": "Nội đô Đà Nẵng",
+      "lat": 16.054,
+      "lng": 108.202,
+      "radiusKm": 14,
+      "pop": 785000,
+      "evacPct": 12,
+      "militiaName": "Trung đội Tự vệ Đô thị Đà Nẵng",
+      "militiaCode": "DQ-DN",
+      "domain": "land",
+      "mobilized": false
+    },
+    {
+      "id": "az-hv",
+      "name": "Hòa Vang - QL14B",
+      "lat": 15.965,
+      "lng": 108.12,
+      "radiusKm": 16,
+      "pop": 148000,
+      "evacPct": 8,
+      "militiaName": "Đại đội Dân quân Thường trực Hòa Vang",
+      "militiaCode": "DQ-HV",
+      "domain": "land",
+      "mobilized": false
+    },
+    {
+      "id": "az-st",
+      "name": "Bán đảo Sơn Trà - Thọ Quang",
+      "lat": 16.115,
+      "lng": 108.255,
+      "radiusKm": 28,
+      "pop": 62000,
+      "evacPct": 5,
+      "militiaName": "Hải đội Dân quân Biển Thọ Quang",
+      "militiaCode": "DQB-ST",
+      "domain": "sea",
+      "mobilized": false
+    },
+    {
+      "id": "az-db",
+      "name": "Điện Bàn - Hội An",
+      "lat": 15.88,
+      "lng": 108.26,
+      "radiusKm": 18,
+      "pop": 235000,
+      "evacPct": 6,
+      "militiaName": "Tiểu đoàn Dân quân Cơ động Điện Bàn",
+      "militiaCode": "DQ-DB",
+      "domain": "land",
+      "mobilized": false
+    },
+    {
+      "id": "az-hn",
+      "name": "Nội đô Hà Nội",
+      "lat": 21.028,
+      "lng": 105.835,
+      "radiusKm": 22,
+      "pop": 3200000,
+      "evacPct": 2,
+      "militiaName": "Lữ đoàn Tự vệ Thủ đô",
+      "militiaCode": "DQ-HN",
+      "domain": "land",
+      "mobilized": false
+    },
+    {
+      "id": "az-ls",
+      "name": "Biên giới Lạng Sơn",
+      "lat": 21.853,
+      "lng": 106.761,
+      "radiusKm": 25,
+      "pop": 184000,
+      "evacPct": 4,
+      "militiaName": "Đội Dân quân Biên giới Lạng Sơn",
+      "militiaCode": "DQ-LS",
+      "domain": "land",
+      "mobilized": false
+    },
+    {
+      "id": "az-hp",
+      "name": "Hải Phòng - Cát Hải",
+      "lat": 20.844,
+      "lng": 106.688,
+      "radiusKm": 26,
+      "pop": 920000,
+      "evacPct": 3,
+      "militiaName": "Hải đội Dân quân Biển Hải Phòng",
+      "militiaCode": "DQB-HP",
+      "domain": "sea",
+      "mobilized": false
+    },
+    {
+      "id": "az-sg",
+      "name": "TP. Hồ Chí Minh",
+      "lat": 10.823,
+      "lng": 106.629,
+      "radiusKm": 22,
+      "pop": 4500000,
+      "evacPct": 2,
+      "militiaName": "Lực lượng Tự vệ TP.HCM",
+      "militiaCode": "DQ-SG",
+      "domain": "land",
+      "mobilized": false
+    },
+    {
+      "id": "az-tn",
+      "name": "Biên giới Tây Ninh",
+      "lat": 11.31,
+      "lng": 106.098,
+      "radiusKm": 24,
+      "pop": 215000,
+      "evacPct": 4,
+      "militiaName": "Đại đội Dân quân Biên giới Tây Ninh",
+      "militiaCode": "DQ-TN",
+      "domain": "land",
+      "mobilized": false
+    },
+    {
+      "id": "az-cr",
+      "name": "Cam Ranh - Khánh Hòa",
+      "lat": 11.921,
+      "lng": 109.159,
+      "radiusKm": 30,
+      "pop": 138000,
+      "evacPct": 5,
+      "militiaName": "Hải đội Dân quân Biển Khánh Hòa",
+      "militiaCode": "DQB-CR",
+      "domain": "sea",
+      "mobilized": false
+    }
+  ],
+  "warehouse": [
+    {
+      "code": "INF-STV",
+      "name": "Súng trường tiến công STV-380",
+      "cat": "Bộ binh",
+      "stock": 3400,
+      "unitCost": 0.04
+    },
+    {
+      "code": "INF-ATGM",
+      "name": "Tổ hợp tên lửa chống tăng",
+      "cat": "Bộ binh",
+      "stock": 64,
+      "unitCost": 1.5
+    },
+    {
+      "code": "ARM-T90",
+      "name": "Xe tăng chiến đấu chủ lực T-90S",
+      "cat": "Thiết giáp",
+      "stock": 22,
+      "unitCost": 110
+    },
+    {
+      "code": "ARM-BMP",
+      "name": "Xe chiến đấu bộ binh BMP-2",
+      "cat": "Thiết giáp",
+      "stock": 36,
+      "unitCost": 42
+    },
+    {
+      "code": "ART-152",
+      "name": "Lựu pháo 152mm D-20 & cơ số đạn",
+      "cat": "Pháo & PK",
+      "stock": 48,
+      "unitCost": 18
+    },
+    {
+      "code": "SAM-48N6",
+      "name": "Đạn tên lửa S-300 48N6E2",
+      "cat": "Pháo & PK",
+      "stock": 32,
+      "unitCost": 26
+    },
+    {
+      "code": "AIR-SU30",
+      "name": "Tiêm kích đa năng Su-30MK2",
+      "cat": "Không quân",
+      "stock": 6,
+      "unitCost": 1250
+    },
+    {
+      "code": "AIR-R77",
+      "name": "Tên lửa không đối không R-77",
+      "cat": "Không quân",
+      "stock": 44,
+      "unitCost": 16
+    },
+    {
+      "code": "AIR-KH31",
+      "name": "Tên lửa diệt hạm siêu âm Kh-31A",
+      "cat": "Không quân",
+      "stock": 28,
+      "unitCost": 22
+    },
+    {
+      "code": "SEA-KH35",
+      "name": "Tên lửa chống hạm Kh-35UE Uran-E",
+      "cat": "Hải quân",
+      "stock": 36,
+      "unitCost": 19
+    },
+    {
+      "code": "LOG-FUEL",
+      "name": "Bồn nhiên liệu Quân sự (10.000L)",
+      "cat": "Hậu cần & Quân y",
+      "stock": 180,
+      "unitCost": 0.8
+    },
+    {
+      "code": "LOG-MED",
+      "name": "Cơ số Vật tư Quân y & Sửa chữa",
+      "cat": "Hậu cần & Quân y",
+      "stock": 240,
+      "unitCost": 0.5
+    }
+  ],
+  "personnelCount": 9500
+}

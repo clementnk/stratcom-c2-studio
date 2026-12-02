@@ -1,0 +1,20 @@
+# Build outputs (PyInstaller)
+build/
+dist/
+*.exe
+
+# Python
+__pycache__/
+*.pyc
+
+# Runtime data (SQLite persistent DB, browser profile)
+*.db
+*.db-shm
+*.db-wal
+webview_profile/
+
+# Raw SRTM tiles (re-downloadable via scripts/fetch_assets.py)
+app/data/srtm_tiles/
+
+# Tools
+tools/
