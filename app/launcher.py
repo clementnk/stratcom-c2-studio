@@ -1,20 +1,18 @@
 """
-STRATCOM C2 STUDIO v9.0 Desktop Executable Launcher.
+STRATCOM C2 STUDIO Desktop Executable Launcher.
 Starts the embedded local backend (SRTM DEM + OSM Routing + SQLite + PMTiles Range Server)
 and opens a native frameless desktop application window via Microsoft Edge App Mode (WebGL2).
 """
 import os
 import subprocess
-import sys
 import threading
 import time
 import webbrowser
-from pathlib import Path
 
-from backend.server import start_server, get_writable_data_dir
+from backend.server import APP_VERSION, get_writable_data_dir, start_server
 
 
-EDGE_CANDIDATES = [
+BROWSER_CANDIDATES = [
     r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
     r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
     r"C:\Program Files\Google\Chrome\Application\chrome.exe",
@@ -23,34 +21,19 @@ EDGE_CANDIDATES = [
 
 
 def find_app_browser() -> str:
-    for p in EDGE_CANDIDATES:
-        if os.path.exists(p):
-            return p
-    return ""
+    return next((p for p in BROWSER_CANDIDATES if os.path.exists(p)), "")
 
 
-def main():
-    port_env = int(os.environ.get("STRATCOM_PORT", "0") or "0")
-    no_browser = os.environ.get("STRATCOM_HEADLESS", "0") == "1"
+def wait_until_interrupted() -> None:
+    try:
+        while True:
+            time.sleep(1.0)
+    except KeyboardInterrupt:
+        pass
 
-    server, port, ctx = start_server(port=port_env)
-    url = f"http://127.0.0.1:{port}/"
-    print(f"[STRATCOM C2 STUDIO v9.0] Backend active at {url}")
-    print(f"  - SRTM DEM: {ctx.dem.source_label}")
-    print(f"  - PMTiles:  {ctx.pmtiles_path.name} ({'OK' if ctx.pmtiles_path.exists() else 'MISSING'})")
-    print(f"  - SQLite:   {ctx.db.db_path} ({ctx.db.get_soldier_count():,} soldiers)")
 
-    srv_thread = threading.Thread(target=server.serve_forever, daemon=True)
-    srv_thread.start()
-
-    if no_browser:
-        try:
-            while True:
-                time.sleep(1.0)
-        except KeyboardInterrupt:
-            server.shutdown()
-        return
-
+def open_app_window(url: str) -> None:
+    """Opens an Edge/Chrome app window and blocks until it closes; falls back to the default browser."""
     browser_exe = find_app_browser()
     if browser_exe:
         profile_dir = get_writable_data_dir() / "webview_profile"
@@ -65,22 +48,31 @@ def main():
             "--no-default-browser-check",
         ]
         try:
-            proc = subprocess.Popen(cmd)
-            proc.wait()
+            subprocess.Popen(cmd).wait()
+            return
         except Exception:
-            webbrowser.open(url)
-            try:
-                while True:
-                    time.sleep(1.0)
-            except KeyboardInterrupt:
-                pass
-    else:
-        webbrowser.open(url)
-        try:
-            while True:
-                time.sleep(1.0)
-        except KeyboardInterrupt:
             pass
+    webbrowser.open(url)
+    wait_until_interrupted()
+
+
+def main():
+    port_env = int(os.environ.get("STRATCOM_PORT", "0") or "0")
+    headless = os.environ.get("STRATCOM_HEADLESS", "0") == "1"
+
+    server, port, ctx = start_server(port=port_env)
+    url = f"http://127.0.0.1:{port}/"
+    print(f"[STRATCOM C2 STUDIO {APP_VERSION}] Backend active at {url}")
+    print(f"  - SRTM DEM: {ctx.dem.source_label}")
+    print(f"  - PMTiles:  {ctx.pmtiles_path.name} ({'OK' if ctx.pmtiles_path.exists() else 'MISSING'})")
+    print(f"  - SQLite:   {ctx.db.db_path} ({ctx.db.get_soldier_count():,} soldiers)")
+
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+
+    if headless:
+        wait_until_interrupted()
+    else:
+        open_app_window(url)
 
     server.shutdown()
 

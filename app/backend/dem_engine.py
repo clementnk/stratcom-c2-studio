@@ -128,6 +128,47 @@ class SRTMDEMEngine:
                 return max(0.0, val) if clamp_sea else val
         return 0.0
 
+    def get_elevations(self, lats: np.ndarray, lngs: np.ndarray, clamp_sea: bool = True) -> np.ndarray:
+        """
+        Vectorized bilinear elevation lookup for many points at once (same result as get_elevation()).
+        Highest-resolution grid wins wherever it covers a point; uncovered points return 0.
+        """
+        lats = np.asarray(lats, dtype=np.float64)
+        lngs = np.asarray(lngs, dtype=np.float64)
+        out = np.zeros(lats.shape, dtype=np.float64)
+        filled = np.zeros(lats.shape, dtype=bool)
+        lat_rad = np.radians(np.clip(lats, -85.0511, 85.0511))
+        merc_y = (1.0 - np.log(np.tan(lat_rad) + 1.0 / np.cos(lat_rad)) / math.pi) / 2.0
+        merc_x = (lngs + 180.0) / 360.0
+        for g in self.grids:
+            scale = (2.0 ** g["z"]) * 256.0
+            lx = merc_x * scale - g["x0"] * 256.0
+            ly = merc_y * scale - g["y0"] * 256.0
+            elev_arr = g["elev"]
+            h, w = elev_arr.shape
+            m = (~filled) & (lx >= 0.0) & (lx < w - 1) & (ly >= 0.0) & (ly < h - 1)
+            if not m.any():
+                continue
+            mx, my = lx[m], ly[m]
+            ix = mx.astype(np.int64)
+            iy = my.astype(np.int64)
+            fx = mx - ix
+            fy = my - iy
+            v00 = elev_arr[iy, ix]
+            v10 = elev_arr[iy, ix + 1]
+            v01 = elev_arr[iy + 1, ix]
+            v11 = elev_arr[iy + 1, ix + 1]
+            out[m] = (
+                v00 * (1.0 - fx) * (1.0 - fy)
+                + v10 * fx * (1.0 - fy)
+                + v01 * (1.0 - fx) * fy
+                + v11 * fx * fy
+            )
+            filled |= m
+            if filled.all():
+                break
+        return np.maximum(out, 0.0) if clamp_sea else out
+
     def compute_los(
         self,
         lat1: float,
@@ -140,6 +181,7 @@ class SRTMDEMEngine:
         radio: bool = True,
         h1_is_asl: bool = False,
         h2_is_asl: bool = False,
+        include_profile: bool = True,
     ) -> Dict:
         """
         True Line-Of-Sight (LOS) with SRTM terrain elevation + Earth curvature (4/3 R for radar/RF).
@@ -165,51 +207,52 @@ class SRTMDEMEngine:
                 "profile": [
                     {"dist_km": 0.0, "ground_m": round(e1, 1), "ray_m": round(z1, 1), "lat": lat1, "lng": lng1},
                     {"dist_km": round(dist_km, 3), "ground_m": round(e2, 1), "ray_m": round(z2, 1), "lat": lat2, "lng": lng2},
-                ],
+                ]
+                if include_profile
+                else [],
             }
 
         n = max(8, min(160, int(samples)))
-        profile = []
+        t = np.arange(n + 1, dtype=np.float64) / n
+        la = lat1 + (lat2 - lat1) * t
+        lo = lng1 + (lng2 - lng1) * t
+        d_m = dist_m * t
+        ground = self.get_elevations(la, lo)
+        # Earth curvature bulge along chord
+        bulge = (d_m * (dist_m - d_m)) / (2.0 * r_eff)
+        ray = z1 + (z2 - z1) * t
+        diff = ground + bulge - ray
+
+        max_terr = max(e1, e2, float(ground.max()))
         max_obstr = 0.0
-        max_terr = max(e1, e2)
         obstr_pt = None
+        interior = diff[1:n]
+        k = int(np.argmax(interior))
+        if interior[k] > 0.0:
+            i = k + 1
+            max_obstr = float(interior[k])
+            obstr_pt = {
+                "lat": round(float(la[i]), 5),
+                "lng": round(float(lo[i]), 5),
+                "dist_km": round(float(d_m[i]) / 1000.0, 2),
+                "ground_m": round(float(ground[i]), 1),
+                "ray_m": round(float(ray[i] - bulge[i]), 1),
+                "bulge_m": round(float(bulge[i]), 1),
+            }
 
-        for i in range(n + 1):
-            t = i / n
-            la = lat1 + (lat2 - lat1) * t
-            lo = lng1 + (lng2 - lng1) * t
-            d_m = dist_m * t
-            ground = self.get_elevation(la, lo)
-            if ground > max_terr:
-                max_terr = ground
-
-            # Earth curvature bulge along chord
-            bulge_m = (d_m * (dist_m - d_m)) / (2.0 * r_eff)
-            eff_ground = ground + bulge_m
-            ray_m = z1 + (z2 - z1) * t
-
-            if 0 < i < n:
-                diff = eff_ground - ray_m
-                if diff > max_obstr:
-                    max_obstr = diff
-                    obstr_pt = {
-                        "lat": round(la, 5),
-                        "lng": round(lo, 5),
-                        "dist_km": round(d_m / 1000.0, 2),
-                        "ground_m": round(ground, 1),
-                        "ray_m": round(ray_m - bulge_m, 1),
-                        "bulge_m": round(bulge_m, 1),
-                    }
-
-            profile.append(
+        profile = []
+        if include_profile:
+            ray_disp = ray - bulge
+            profile = [
                 {
-                    "dist_km": round(d_m / 1000.0, 2),
-                    "ground_m": round(ground, 1),
-                    "ray_m": round(ray_m - bulge_m, 1),
-                    "lat": round(la, 5),
-                    "lng": round(lo, 5),
+                    "dist_km": round(float(d_m[i]) / 1000.0, 2),
+                    "ground_m": round(float(ground[i]), 1),
+                    "ray_m": round(float(ray_disp[i]), 1),
+                    "lat": round(float(la[i]), 5),
+                    "lng": round(float(lo[i]), 5),
                 }
-            )
+                for i in range(n + 1)
+            ]
 
         return {
             "clear": max_obstr <= 0.0,
@@ -235,56 +278,52 @@ class SRTMDEMEngine:
         """
         Compute terrain-masked radar coverage polygon (GeoJSON ring [[lng, lat], ...])
         by casting rays around (lat, lng) and clipping against SRTM ridges + 4/3 Earth curvature.
+        All rays x steps are sampled in one vectorized pass.
         """
-        if radius_km <= 0.5:
-            return {"coords": [], "shadow_pct": 0.0, "radar_elev_m": round(self.get_elevation(lat, lng), 1)}
-
         radar_ground = self.get_elevation(lat, lng)
+        if radius_km <= 0.5:
+            return {"coords": [], "shadow_pct": 0.0, "radar_elev_m": round(radar_ground, 1)}
+
+        rays = max(8, min(360, int(rays)))
         z_radar = radar_ground + radar_agl_m
         cos_lat = math.cos(math.radians(lat))
-        ring: List[List[float]] = []
-        reached_ratio_sum = 0.0
 
-        for r_idx in range(rays):
-            az = (2.0 * math.pi * r_idx) / rays
-            dlat_per_km = math.cos(az) / 111.32
-            dlng_per_km = math.sin(az) / (111.32 * max(0.1, cos_lat))
+        az = (2.0 * math.pi * np.arange(rays)) / rays                      # (R,)
+        dlat_per_km = np.cos(az) / 111.32                                   # (R,)
+        dlng_per_km = np.sin(az) / (111.32 * max(0.1, cos_lat))            # (R,)
+        d_km = radius_km * np.arange(1, steps_per_ray + 1) / steps_per_ray  # (S,)
+        d_m = d_km * 1000.0
 
-            max_angle = -1e9
-            max_clear_km = 0.0
+        la = lat + dlat_per_km[:, None] * d_km[None, :]                     # (R,S)
+        lo = lng + dlng_per_km[:, None] * d_km[None, :]
+        g = self.get_elevations(la, lo)
 
-            for s in range(1, steps_per_ray + 1):
-                d_km = (radius_km * s) / steps_per_ray
-                d_m = d_km * 1000.0
-                la = lat + dlat_per_km * d_km
-                lo = lng + dlng_per_km * d_km
-                g = self.get_elevation(la, lo)
+        # Elevation drop due to 4/3 Earth curvature at distance d_m
+        drop = (d_m * d_m) / (2.0 * RADIO_EARTH_RADIUS_M)                   # (S,)
+        # Target at target_alt_m AGL (minimum target_alt_m ASL over sea)
+        z_tgt = np.maximum(g + target_alt_m, target_alt_m) - drop
+        tgt_angle = (z_tgt - z_radar) / d_m
+        terr_angle = (g - drop - z_radar) / d_m
 
-                # Elevation drop due to 4/3 Earth curvature at distance d_m
-                drop_m = (d_m * d_m) / (2.0 * RADIO_EARTH_RADIUS_M)
-                # Target at target_alt_m AGL (minimum target_alt_m ASL over sea)
-                z_tgt = max(g + target_alt_m, target_alt_m) - drop_m
-                tgt_angle = (z_tgt - z_radar) / d_m
+        # Horizon mask seen *before* each step = running max of terrain angles of previous steps
+        prev_max = np.empty_like(terr_angle)
+        prev_max[:, 0] = -1e9
+        if steps_per_ray > 1:
+            prev_max[:, 1:] = np.maximum.accumulate(terr_angle, axis=1)[:, :-1]
+        visible = tgt_angle >= prev_max                                     # (R,S)
+        any_vis = visible.any(axis=1)
+        last_idx = steps_per_ray - 1 - np.argmax(visible[:, ::-1], axis=1)
+        max_clear_km = np.where(any_vis, d_km[last_idx], 0.0)
 
-                if tgt_angle >= max_angle:
-                    max_clear_km = d_km
-
-                # Update horizon mask from terrain at this point
-                terr_angle = (g - drop_m - z_radar) / d_m
-                if terr_angle > max_angle:
-                    max_angle = terr_angle
-
-            # Guarantee minimal close-range ring (at least 10% of radius)
-            eff_km = max(radius_km * 0.10, max_clear_km)
-            reached_ratio_sum += (eff_km / radius_km) ** 2
-            end_lat = lat + dlat_per_km * eff_km
-            end_lng = lng + dlng_per_km * eff_km
-            ring.append([round(end_lng, 5), round(end_lat, 5)])
-
+        # Guarantee minimal close-range ring (at least 10% of radius)
+        eff_km = np.maximum(radius_km * 0.10, max_clear_km)
+        end_lat = lat + dlat_per_km * eff_km
+        end_lng = lng + dlng_per_km * eff_km
+        ring: List[List[float]] = [[round(float(x), 5), round(float(y), 5)] for x, y in zip(end_lng, end_lat)]
         if ring:
             ring.append(ring[0])
 
-        coverage_ratio = reached_ratio_sum / rays
+        coverage_ratio = float(np.mean((eff_km / radius_km) ** 2))
         shadow_pct = max(0.0, min(100.0, (1.0 - coverage_ratio) * 100.0))
         return {
             "coords": ring,
@@ -316,11 +355,15 @@ class SRTMDEMEngine:
         min_agl = 99999.0
         terrain_masked_segments = 0
 
+        samples = max(2, min(400, int(samples)))
+        ts = np.arange(samples + 1, dtype=np.float64) / samples
+        grounds = self.get_elevations(lat1 + (lat2 - lat1) * ts, lng1 + (lng2 - lng1) * ts)
+
         for i in range(samples + 1):
             t = i / samples
             la = lat1 + (lat2 - lat1) * t
             lo = lng1 + (lng2 - lng1) * t
-            g = self.get_elevation(la, lo)
+            g = float(grounds[i])
             if g > max_ground:
                 max_ground = g
 

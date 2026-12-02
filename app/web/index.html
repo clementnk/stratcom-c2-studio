@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>STRATCOM C2 STUDIO v9.0 — Offline Desktop (MapLibre GL + PMTiles + SRTM DEM + OSM + SQLite)</title>
+  <title>STRATCOM C2 STUDIO v9.6 — Offline Desktop (MapLibre GL + PMTiles + SRTM DEM + OSM + SQLite)</title>
 
   <!-- 100% Offline Local Assets (Zero Internet Required) -->
   <script src="/vendor/tailwindcss.js"></script>
@@ -607,7 +607,7 @@
     <div class="flex items-center gap-2 min-w-0">
       <div class="flex items-center gap-2 pr-2 border-r border-[#23272F] shrink-0">
         <span class="font-bold tracking-tight text-sm text-white">STRATCOM</span>
-        <span class="mono text-[9px] text-[#94B94F] hidden sm:inline">v9.5 • OFFLINE EXE</span>
+        <span class="mono text-[9px] text-[#94B94F] hidden sm:inline">v9.6 • OFFLINE EXE</span>
       </div>
 
       <!-- DROPDOWN CHỌN PHÂN HỆ -->
@@ -2170,7 +2170,8 @@
     const unitMarkers = {};
     const bridgeMarkers = {};
     const baseMarkers = [];
-    const radarViewshedCache = {};
+    const radarViewshedCache = {}; // unitId -> { lat, lng, rad, coords, pending, shadow_pct }
+    const c2LogQueue = [];         // pending battle-log rows, flushed in batches by flushC2Logs()
     let currentBridges = [];
     let currentRoadsGeoJSON = { type: 'FeatureCollection', features: [] };
     let ctxLatLng = null;
@@ -2411,8 +2412,8 @@
         }
       });
 
-      map.on('move', () => layoutATCLabels());
-      map.on('zoomend', () => layoutATCLabels());
+      map.on('move', scheduleLayoutATCLabels);
+      map.on('zoomend', scheduleLayoutATCLabels);
 
       map.on('click', (e) => {
         hideContextMenu();
@@ -2725,11 +2726,21 @@
     }
 
     function requestRadarViewshed(u, effRadKm) {
-      const key = `${u.id}:${u.lat.toFixed(2)},${u.lng.toFixed(2)}:${Math.round(effRadKm)}`;
-      if (radarViewshedCache[key]) return radarViewshedCache[key];
-      // Mark pending with fallback circle until SRTM viewshed returns (~8ms)
-      const fallback = makeGeoCircleRing(u.lat, u.lng, effRadKm, 36);
-      radarViewshedCache[key] = { coords: fallback, pending: true, shadow_pct: 0 };
+      // One cache entry per unit; recompute only when it moved noticeably or its radar radius changed,
+      // with at most one request in flight per unit (moving air units used to spam the backend).
+      const prev = radarViewshedCache[u.id];
+      if (prev) {
+        if (prev.pending) return prev;
+        const moveTolKm = Math.max(1.5, effRadKm * 0.03);
+        if (Math.abs(prev.rad - effRadKm) < 0.5 && haversineKm(prev.lat, prev.lng, u.lat, u.lng) < moveTolKm) return prev;
+      }
+      // Keep showing the previous shape (or a fallback circle) until the SRTM viewshed returns
+      const entry = {
+        lat: u.lat, lng: u.lng, rad: effRadKm, pending: true,
+        coords: prev ? prev.coords : makeGeoCircleRing(u.lat, u.lng, effRadKm, 36),
+        shadow_pct: prev ? prev.shadow_pct : 0
+      };
+      radarViewshedCache[u.id] = entry;
 
       const targetAlt = u.code === 'SAM' ? 800.0 : (u.domain === 'air' ? 500.0 : 180.0);
       const radarAgl = u.domain === 'air' ? 6000.0 : (u.code === 'SAM' ? 35.0 : 20.0);
@@ -2744,15 +2755,19 @@
       })
         .then(r => r.json())
         .then(d => {
+          if (radarViewshedCache[u.id] !== entry) return; // superseded / unit removed
           if (d && Array.isArray(d.coords) && d.coords.length > 3) {
-            radarViewshedCache[key] = { coords: d.coords, pending: false, shadow_pct: d.shadow_pct || 0 };
-            u._radarShadowPct = d.shadow_pct || 0;
+            entry.coords = d.coords;
+            entry.shadow_pct = d.shadow_pct || 0;
+            u._radarShadowPct = entry.shadow_pct;
+            entry.pending = false;
             updateRadarAndPathsGeoJSON();
           }
         })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => { entry.pending = false; });
 
-      return radarViewshedCache[key];
+      return entry;
     }
 
     function updateRadarAndPathsGeoJSON() {
@@ -2827,9 +2842,12 @@
     function renderAllUnitsOnMap() {
       if (!map) return;
 
+      const aliveIds = new Set(UNITS.filter(u => u.hp > 0).map(u => u.id));
+      Object.keys(radarViewshedCache).forEach(id => {
+        if (!aliveIds.has(id)) delete radarViewshedCache[id];
+      });
       Object.keys(unitMarkers).forEach(id => {
-        const exists = UNITS.find(u => u.id === id && u.hp > 0);
-        if (!exists) {
+        if (!aliveIds.has(id)) {
           unitMarkers[id].remove();
           delete unitMarkers[id];
         }
@@ -2895,10 +2913,22 @@
             .addTo(map);
           m.getElement().style.zIndex = isSel ? '100' : (u.side === 'hostile' ? '40' : '20');
           unitMarkers[u.id] = m;
+          m._lastHtml = html;
+          m._lat = u.lat; m._lng = u.lng;
         } else {
-          unitMarkers[u.id].setLngLat([u.lng, u.lat]);
-          unitMarkers[u.id].getElement().innerHTML = html;
-          unitMarkers[u.id].getElement().style.zIndex = isSel ? '100' : (u.side === 'hostile' ? '40' : '20');
+          const m = unitMarkers[u.id];
+          if (m._lat !== u.lat || m._lng !== u.lng) {
+            m.setLngLat([u.lng, u.lat]);
+            m._lat = u.lat; m._lng = u.lng;
+          }
+          const el = m.getElement();
+          // Only rebuild DOM when the label/icon actually changed (avoids re-parsing SVG every tick)
+          if (m._lastHtml !== html) {
+            el.innerHTML = html;
+            m._lastHtml = html;
+          }
+          const z = isSel ? '100' : (u.side === 'hostile' ? '40' : '20');
+          if (el.style.zIndex !== z) el.style.zIndex = z;
         }
       });
 
@@ -2914,6 +2944,29 @@
       renderUnitInspector();
       renderLeftObjectives();
       layoutATCLabels();
+    }
+
+    // Coalesce map 'move' events (fired many times per frame while panning) into one layout per frame
+    let layoutATCLabelsQueued = false;
+    function scheduleLayoutATCLabels() {
+      if (layoutATCLabelsQueued) return;
+      layoutATCLabelsQueued = true;
+      requestAnimationFrame(() => {
+        layoutATCLabelsQueued = false;
+        layoutATCLabels();
+      });
+    }
+
+    // Per-frame smooth marker motion (labels/HTML are still rebuilt on the 0.45s UI tick)
+    function syncUnitMarkerPositions() {
+      for (const u of UNITS) {
+        const m = unitMarkers[u.id];
+        if (!m || u.hp <= 0) continue;
+        if (m._lat !== u.lat || m._lng !== u.lng) {
+          m.setLngLat([u.lng, u.lat]);
+          m._lat = u.lat; m._lng = u.lng;
+        }
+      }
     }
 
     function layoutATCLabels() {
@@ -3621,6 +3674,8 @@
           runBudgetAndHQAutomation(dtSec);
           evaluateCampaignObjectives();
           renderAllUnitsOnMap();
+        } else {
+          syncUnitMarkerPositions();
         }
       }
 
@@ -5412,13 +5467,27 @@
       box.prepend(row);
       while (box.children.length > 80) box.removeChild(box.lastChild);
       if (!skipPersist) {
-        fetch('/api/logs', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sim_time: formatSimTime(SIM.timeMs), message: msg })
-        }).catch(() => {});
+        c2LogQueue.push({ sim_time: formatSimTime(SIM.timeMs), message: msg });
       }
     }
+
+    // Battle logs are persisted in batches (one HTTP request + one SQLite transaction every few seconds)
+    // instead of one request per log line.
+    function flushC2Logs(onUnload = false) {
+      if (c2LogQueue.length === 0) return;
+      const body = JSON.stringify({ entries: c2LogQueue.splice(0, c2LogQueue.length) });
+      if (onUnload && navigator.sendBeacon) {
+        navigator.sendBeacon('/api/logs/batch', new Blob([body], { type: 'application/json' }));
+        return;
+      }
+      fetch('/api/logs/batch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body
+      }).catch(() => {});
+    }
+    setInterval(flushC2Logs, 3000);
+    window.addEventListener('pagehide', () => flushC2Logs(true));
 
     let toastTimer = null;
     function showToast(msg) {
@@ -5430,12 +5499,16 @@
       toastTimer = setTimeout(() => { el.style.display = 'none'; }, 3200);
     }
 
+    let lastClockSec = -1;
     function updateClockDisplay() {
+      // Runs every frame: only touch the DOM when the displayed second changes
+      const sec = Math.floor(SIM.timeMs / 1000);
+      if (sec === lastClockSec) return;
+      lastClockSec = sec;
       const d = new Date(SIM.timeMs);
-      const full = formatSimTime(SIM.timeMs);
       const el1 = document.getElementById('sim-clock');
       const el2 = document.getElementById('hud-time-big');
-      if (el1) el1.textContent = full;
+      if (el1) el1.textContent = formatSimTime(SIM.timeMs);
       if (el2) el2.textContent = d.toTimeString().slice(0, 8);
     }
 
@@ -6802,9 +6875,9 @@
       renderLeftObjectives();
       try {
         const h = await fetch('/api/health').then(r => r.json());
-        addC2Log(`[SYSTEM v9.0 OFFLINE] Khởi động bản .EXE — MapLibre GL + PMTiles (${h.pmtiles_ready ? 'OK' : 'N/A'}) • ${h.dem_source} • SQLite (${h.db.soldiers.toLocaleString('vi-VN')} chiến sĩ).`, true);
+        addC2Log(`[SYSTEM ${h.version || 'v9.6'} OFFLINE] Khởi động bản .EXE — MapLibre GL + PMTiles (${h.pmtiles_ready ? 'OK' : 'N/A'}) • ${h.dem_source} • SQLite (${h.db.soldiers.toLocaleString('vi-VN')} chiến sĩ).`, true);
       } catch (e) {
-        addC2Log('[SYSTEM v9.0 OFFLINE] Khởi động STRATCOM C2 STUDIO Desktop.', true);
+        addC2Log('[SYSTEM v9.6 OFFLINE] Khởi động STRATCOM C2 STUDIO Desktop.', true);
       }
       addC2Log('[OSM ROUTING] Nhấp chuột vào Cầu chiến lược trên bản đồ để Đánh sập / Bắc cầu phao; Lũ quét tự động cắt đường trũng.', true);
       addC2Log('[SRTM DEM] Vùng phủ Radar & công cụ Measure/LOS tính toán che khuất địa hình thực tế + Tên lửa bám địa hình TERCOM.', true);

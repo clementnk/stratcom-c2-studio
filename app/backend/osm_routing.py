@@ -6,6 +6,7 @@ Dynamically handles Flash Flood (Lũ quét) road severing and Bridge Demolition 
 """
 import heapq
 import math
+import threading
 from typing import Dict, List, Optional, Tuple
 
 from .dem_engine import haversine_km
@@ -220,6 +221,8 @@ class OSMRoutingEngine:
 
     def __init__(self, initial_bridges: Optional[Dict[str, str]] = None):
         self.nodes = ROAD_NODES
+        # Bridge state is mutated from ThreadingHTTPServer worker threads -> guard with a lock
+        self._lock = threading.RLock()
         self.bridges: Dict[str, Dict] = {b["id"]: {**b, "hp": 100} for b in DEFAULT_BRIDGES}
         if initial_bridges:
             for bid, st in initial_bridges.items():
@@ -252,35 +255,41 @@ class OSMRoutingEngine:
             self.adj[v].append({**edge_obj, "to": u})
 
     def set_bridge_status(self, bridge_id: str, status: str) -> Optional[Dict]:
-        if bridge_id not in self.bridges:
-            return None
-        self.bridges[bridge_id]["status"] = status
-        if status == "DESTROYED":
-            self.bridges[bridge_id]["hp"] = 0
-        elif status == "INTACT":
-            self.bridges[bridge_id]["hp"] = 100
-        return self.bridges[bridge_id]
+        with self._lock:
+            b = self.bridges.get(bridge_id)
+            if b is None:
+                return None
+            b["status"] = status
+            if status == "DESTROYED":
+                b["hp"] = 0
+            elif status == "DAMAGED":
+                b["hp"] = min(int(b.get("hp", 100)), 50)
+            elif status == "INTACT":
+                b["hp"] = 100
+            return dict(b)
 
     def damage_bridge(self, bridge_id: str, damage: int) -> Optional[Dict]:
-        if bridge_id not in self.bridges:
-            return None
-        b = self.bridges[bridge_id]
-        if b["status"] == "DESTROYED":
-            return b
-        b["hp"] = max(0, int(b.get("hp", 100)) - max(0, int(damage)))
-        if b["hp"] <= 0:
-            b["status"] = "DESTROYED"
-        elif b["hp"] < 65:
-            b["status"] = "DAMAGED"
-        return b
+        with self._lock:
+            b = self.bridges.get(bridge_id)
+            if b is None:
+                return None
+            if b["status"] == "DESTROYED":
+                return dict(b)
+            b["hp"] = max(0, int(b.get("hp", 100)) - max(0, int(damage)))
+            if b["hp"] <= 0:
+                b["status"] = "DESTROYED"
+            elif b["hp"] < 65:
+                b["status"] = "DAMAGED"
+            return dict(b)
 
     def get_bridges_list(self, weather_state: str = "CLEAR") -> List[Dict]:
         out = []
-        for b in self.bridges.values():
-            eff = b["status"]
-            if eff == "INTACT" and weather_state == "FLASH_FLOOD" and b["flood_prone"]:
-                eff = "FLOODED"
-            out.append({**b, "effective_status": eff})
+        with self._lock:
+            for b in self.bridges.values():
+                eff = b["status"]
+                if eff == "INTACT" and weather_state == "FLASH_FLOOD" and b["flood_prone"]:
+                    eff = "FLOODED"
+                out.append({**b, "effective_status": eff})
         return out
 
     def nearest_node(self, lat: float, lng: float) -> Tuple[str, float]:
@@ -305,7 +314,11 @@ class OSMRoutingEngine:
             return True, f"Tuyến {edge['road']} ngập sâu do Lũ quét"
         return False, ""
 
-    def compute_route(
+    def compute_route(self, *args, **kwargs) -> Dict:
+        with self._lock:
+            return self._compute_route(*args, **kwargs)
+
+    def _compute_route(
         self,
         start_lat: float,
         start_lng: float,
@@ -441,6 +454,10 @@ class OSMRoutingEngine:
         }
 
     def to_geojson(self, weather_state: str = "CLEAR") -> Dict:
+        with self._lock:
+            return self._to_geojson(weather_state)
+
+    def _to_geojson(self, weather_state: str) -> Dict:
         features = []
         for ed in self.edges:
             nu = self.nodes[ed["u"]]

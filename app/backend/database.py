@@ -53,6 +53,28 @@ DEFAULT_ROSTER_UNITS = [
 ]
 
 
+MAX_BATTLE_LOGS = 5000  # keep only the most recent N battle log rows
+
+SOLDIER_INSERT_SQL = """
+    INSERT INTO soldiers (
+        stt, unit_id, unit_name, role, rank, full_name, gender, birth_year,
+        hometown, residence, family_status, vehicle, join_reason,
+        status, emotion, morale, diary, fav, med_report_json
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+"""
+
+
+def _now_str() -> str:
+    return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _random_name(rng: random.Random, is_female: bool) -> str:
+    ho = HO[rng.randrange(len(HO))]
+    dem = DEM_NU[rng.randrange(len(DEM_NU))] if is_female else DEM_NAM[rng.randrange(len(DEM_NAM))]
+    ten = TEN_NU[rng.randrange(len(TEN_NU))] if is_female else TEN_NAM[rng.randrange(len(TEN_NAM))]
+    return f"{ho} {dem} {ten}"
+
+
 class StratcomDatabase:
     def __init__(self, db_path: Path):
         self.db_path = Path(db_path)
@@ -95,7 +117,8 @@ class StratcomDatabase:
             CREATE INDEX IF NOT EXISTS idx_soldiers_unit_name ON soldiers(unit_name);
             CREATE INDEX IF NOT EXISTS idx_soldiers_role ON soldiers(role);
             CREATE INDEX IF NOT EXISTS idx_soldiers_status ON soldiers(status);
-            CREATE INDEX IF NOT EXISTS idx_soldiers_fav ON soldiers(fav);
+            DROP INDEX IF EXISTS idx_soldiers_fav;
+            CREATE INDEX IF NOT EXISTS idx_soldiers_unit_status ON soldiers(unit_id, status);
 
             CREATE TABLE IF NOT EXISTS save_slots (
                 slot_id INTEGER PRIMARY KEY,
@@ -166,10 +189,7 @@ class StratcomDatabase:
             uid, uname, role, veh = units[i % len(units)]
             is_female = (role == "Quân y & Hậu cần" and rng.random() < 0.38) or (rng.random() < 0.06)
             gender = "Nữ" if is_female else "Nam"
-            ho = HO[rng.randrange(len(HO))]
-            dem = DEM_NU[rng.randrange(len(DEM_NU))] if is_female else DEM_NAM[rng.randrange(len(DEM_NAM))]
-            ten = TEN_NU[rng.randrange(len(TEN_NU))] if is_female else TEN_NAM[rng.randrange(len(TEN_NAM))]
-            full_name = f"{ho} {dem} {ten}"
+            full_name = _random_name(rng, is_female)
             birth_year = rng.randint(1986, 2006)
             hometown = PROVINCES[rng.randrange(len(PROVINCES))]
             residence = f"Khu vực đóng quân — {hometown}"
@@ -197,16 +217,7 @@ class StratcomDatabase:
             self.conn.execute("DELETE FROM soldiers")
             if reset_promotions:
                 self.conn.execute("DELETE FROM promotions")
-            self.conn.executemany(
-                """
-                INSERT INTO soldiers (
-                    stt, unit_id, unit_name, role, rank, full_name, gender, birth_year,
-                    hometown, residence, family_status, vehicle, join_reason,
-                    status, emotion, morale, diary, fav, med_report_json
-                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-                """,
-                rows,
-            )
+            self.conn.executemany(SOLDIER_INSERT_SQL, rows)
             self.conn.commit()
         return total_count
 
@@ -317,6 +328,7 @@ class StratcomDatabase:
                 rows = list(rows) + list(extra)
 
             kia = heavy = light = infected = 0
+            updates = []
             for r in rows:
                 p = random.random()
                 if biohazard:
@@ -360,10 +372,8 @@ class StratcomDatabase:
                     "diagnosis": diag,
                     "conclusion": concl,
                 }
-                self.conn.execute(
-                    "UPDATE soldiers SET status = ?, med_report_json = ? WHERE stt = ?",
-                    (sev, json.dumps(med, ensure_ascii=False), r["stt"]),
-                )
+                updates.append((sev, json.dumps(med, ensure_ascii=False), r["stt"]))
+            self.conn.executemany("UPDATE soldiers SET status = ?, med_report_json = ? WHERE stt = ?", updates)
             self.conn.commit()
         return {"kia": kia, "heavy": heavy, "light": light, "infected": infected, "total": kia + heavy + light}
 
@@ -401,10 +411,7 @@ class StratcomDatabase:
                 stt = start_stt + i
                 is_female = (role == "Quân y & Hậu cần" and rng.random() < 0.35) or (rng.random() < 0.05)
                 gender = "Nữ" if is_female else "Nam"
-                ho = HO[rng.randrange(len(HO))]
-                dem = DEM_NU[rng.randrange(len(DEM_NU))] if is_female else DEM_NAM[rng.randrange(len(DEM_NAM))]
-                ten = TEN_NU[rng.randrange(len(TEN_NU))] if is_female else TEN_NAM[rng.randrange(len(TEN_NAM))]
-                full_name = f"{ho} {dem} {ten}"
+                full_name = _random_name(rng, is_female)
                 birth_year = rng.randint(1996, 2006)
                 hometown = source_region if source_region in PROVINCES else PROVINCES[rng.randrange(len(PROVINCES))]
                 residence = f"Tăng viện từ {source_region}"
@@ -422,16 +429,7 @@ class StratcomDatabase:
                     )
                 )
 
-            self.conn.executemany(
-                """
-                INSERT INTO soldiers (
-                    stt, unit_id, unit_name, role, rank, full_name, gender, birth_year,
-                    hometown, residence, family_status, vehicle, join_reason,
-                    status, emotion, morale, diary, fav, med_report_json
-                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-                """,
-                rows,
-            )
+            self.conn.executemany(SOLDIER_INSERT_SQL, rows)
             self.conn.commit()
             total_now = self.conn.execute("SELECT COUNT(*) AS c FROM soldiers").fetchone()["c"]
         return {
@@ -480,7 +478,7 @@ class StratcomDatabase:
         return [dict(r) for r in rows]
 
     def save_campaign_slot(self, slot_id: int, title: str, scenario_name: str, sim_time: str, payload: Dict) -> Dict:
-        now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        now = _now_str()
         raw = json.dumps(payload, ensure_ascii=False)
         with self._lock:
             self.conn.execute(
@@ -506,7 +504,7 @@ class StratcomDatabase:
 
     # ==================== PERSISTENT BATTLE LOGS ====================
     def append_battle_log(self, sim_time: str, message: str, category: str = "C2") -> int:
-        now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        now = _now_str()
         with self._lock:
             cur = self.conn.execute(
                 "INSERT INTO battle_logs (sim_time, category, message, created_at) VALUES (?, ?, ?, ?)",
@@ -514,6 +512,28 @@ class StratcomDatabase:
             )
             self.conn.commit()
             return int(cur.lastrowid)
+
+    def append_battle_logs(self, entries: List[Dict]) -> int:
+        """Inserts many log rows in one transaction and prunes old rows beyond MAX_BATTLE_LOGS."""
+        now = _now_str()
+        rows = [
+            (str(e.get("sim_time", "")), str(e.get("category", "C2")), str(e.get("message", "")), now)
+            for e in entries[:1000]
+            if isinstance(e, dict) and e.get("message")
+        ]
+        if not rows:
+            return 0
+        with self._lock:
+            self.conn.executemany(
+                "INSERT INTO battle_logs (sim_time, category, message, created_at) VALUES (?, ?, ?, ?)",
+                rows,
+            )
+            self.conn.execute(
+                "DELETE FROM battle_logs WHERE id <= (SELECT MAX(id) FROM battle_logs) - ?",
+                (MAX_BATTLE_LOGS,),
+            )
+            self.conn.commit()
+        return len(rows)
 
     def get_battle_logs(self, limit: int = 120) -> List[Dict]:
         with self._lock:
@@ -530,7 +550,7 @@ class StratcomDatabase:
         return {r["bridge_id"]: r["status"] for r in rows}
 
     def set_bridge_state(self, bridge_id: str, status: str) -> None:
-        now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        now = _now_str()
         with self._lock:
             self.conn.execute(
                 """
@@ -673,7 +693,7 @@ class StratcomDatabase:
         decision: str,
         sim_time: str,
     ) -> Dict:
-        now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        now = _now_str()
         with self._lock:
             row = self.conn.execute("SELECT * FROM soldiers WHERE stt = ?", (int(stt),)).fetchone()
             if not row:
@@ -752,7 +772,11 @@ class StratcomDatabase:
             s_cnt = self.conn.execute("SELECT COUNT(*) AS c FROM soldiers").fetchone()["c"]
             log_cnt = self.conn.execute("SELECT COUNT(*) AS c FROM battle_logs").fetchone()["c"]
             save_cnt = self.conn.execute("SELECT COUNT(*) AS c FROM save_slots").fetchone()["c"]
-        size_kb = round(self.db_path.stat().st_size / 1024.0, 1) if self.db_path.exists() else 0.0
+        size_b = 0
+        for p in (self.db_path, self.db_path.with_name(self.db_path.name + "-wal")):
+            if p.exists():
+                size_b += p.stat().st_size
+        size_kb = round(size_b / 1024.0, 1)
         return {
             "db_path": str(self.db_path),
             "size_kb": size_kb,

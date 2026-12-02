@@ -1,5 +1,13 @@
 # -*- mode: python ; coding: utf-8 -*-
+# Single PyInstaller spec for all versions.
+# The version is read from APP_VERSION in app/backend/server.py (single source of truth).
+# Build:  pyinstaller --noconfirm STRATCOM_C2_Studio.spec
+import re
+from pathlib import Path
 
+_server_src = Path(SPECPATH, "app", "backend", "server.py").read_text(encoding="utf-8")
+APP_VERSION = re.search(r'^APP_VERSION\s*=\s*"([^"]+)"', _server_src, re.M).group(1)
+EXE_NAME = f"STRATCOM_C2_Studio_{APP_VERSION}"
 
 a = Analysis(
     ['app/launcher.py'],
@@ -22,7 +30,7 @@ exe = EXE(
     a.binaries,
     a.datas,
     [],
-    name='STRATCOM_C2_Studio_v9.4',
+    name=EXE_NAME,
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

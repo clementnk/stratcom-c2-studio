@@ -1,12 +1,15 @@
 import json
 import os
+import re
 import subprocess
 import time
 import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-EXE = ROOT / "dist" / "STRATCOM_C2_Studio_v9.5.exe"
+_SERVER_SRC = (ROOT / "app" / "backend" / "server.py").read_text(encoding="utf-8")
+APP_VERSION = re.search(r'^APP_VERSION\s*=\s*"([^"]+)"', _SERVER_SRC, re.M).group(1)
+EXE = ROOT / "dist" / f"STRATCOM_C2_Studio_{APP_VERSION}.exe"
 
 
 def post(base: str, path: str, obj: dict) -> dict:
