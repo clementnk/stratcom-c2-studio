@@ -15,6 +15,9 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# Keep all temporary test data on the project drive (D:), never in C:\...\Temp
+(ROOT / ".tmp").mkdir(exist_ok=True)
+tempfile.tempdir = str(ROOT / ".tmp")
 sys.path.insert(0, str(ROOT / "app"))
 
 _TMP = tempfile.mkdtemp(prefix="stratcom_test_")

@@ -171,6 +171,11 @@ def run_ui(url: str, ctx, stop: threading.Event) -> None:
 # --------------------------------------------------------------------------------------------- main
 def main():
     data_dir = get_writable_data_dir()
+    # Keep every temp file (SQLite temp, Edge app-window temp...) on the app's drive, not C:\...\Temp.
+    # Child processes (the Edge/Chrome window) inherit this environment.
+    tmp_dir = data_dir / "tmp"
+    tmp_dir.mkdir(exist_ok=True)
+    os.environ["TMP"] = os.environ["TEMP"] = os.environ["SQLITE_TMPDIR"] = str(tmp_dir)
     setup_logging(data_dir)
     headless = os.environ.get("STRATCOM_HEADLESS", "0") == "1"
 

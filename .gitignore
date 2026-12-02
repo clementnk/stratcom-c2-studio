@@ -18,3 +18,7 @@ app/data/srtm_tiles/
 
 # Tools
 tools/
+
+# Local temp / caches (kept on the project drive)
+.tmp/
+.build-cache/

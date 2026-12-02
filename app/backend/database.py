@@ -792,6 +792,7 @@ class StratcomDatabase:
             target = backup_dir / f"stratcom_c2_{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}.db"
             conn = sqlite3.connect(str(self.db_path), timeout=30)
             try:
+                conn.execute("PRAGMA temp_store=MEMORY;")  # no temp files on the system drive
                 conn.execute("VACUUM INTO ?", (str(target),))
             finally:
                 conn.close()

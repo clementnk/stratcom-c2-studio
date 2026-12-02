@@ -58,11 +58,13 @@ APP_DATA_NAME = "STRATCOM_C2_Studio"
 
 def get_writable_data_dir() -> Path:
     """
-    Writable directory for the persistent SQLite DB, backups, logs and the browser profile:
-    - $STRATCOM_DATA_DIR if set (tests / verify_exe keep real data untouched)
-    - frozen + 'portable.txt' next to the .exe -> <exe dir>/stratcom_data (USB / portable use)
-    - frozen (default) -> %LOCALAPPDATA%/STRATCOM_C2_Studio: survives app upgrades & rebuilds
-      (the app folder can be replaced freely) and is writable even under Program Files
+    Writable directory for the persistent SQLite DB, backups, logs and the browser profile.
+    Always on the same drive as the app (nothing is written to C: unless the app itself lives there):
+    - $STRATCOM_DATA_DIR if set (tests / verify_exe)
+    - frozen + 'portable.txt' next to the .exe -> <app folder>/stratcom_data
+    - frozen (default) -> <folder containing the app folder>/stratcom_data, e.g. dist/stratcom_data.
+      It sits *beside* dist/STRATCOM_C2_Studio_<ver>/, so rebuilding or replacing the app folder on
+      upgrade never deletes it, and every version shares the same campaign data.
     - dev mode -> app/data
     """
     env_dir = os.environ.get("STRATCOM_DATA_DIR")
@@ -70,11 +72,7 @@ def get_writable_data_dir() -> Path:
         d = Path(env_dir)
     elif getattr(sys, "frozen", False):
         exe_dir = Path(sys.executable).resolve().parent
-        if (exe_dir / "portable.txt").exists():
-            d = exe_dir / "stratcom_data"
-        else:
-            base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
-            d = Path(base) / APP_DATA_NAME
+        d = exe_dir / "stratcom_data" if (exe_dir / "portable.txt").exists() else exe_dir.parent / "stratcom_data"
     else:
         d = Path(__file__).resolve().parent.parent / "data"
     d.mkdir(parents=True, exist_ok=True)
@@ -82,9 +80,12 @@ def get_writable_data_dir() -> Path:
 
 
 def legacy_db_candidates() -> list:
-    """Where older builds kept the campaign DB (next to the exe, or beside the exe's folder)."""
+    """Where earlier builds kept the campaign DB (v9.7 pre-release used %LOCALAPPDATA%)."""
     exe_dir = Path(sys.executable).resolve().parent
-    return [exe_dir / "stratcom_data" / "stratcom_c2.db", exe_dir.parent / "stratcom_data" / "stratcom_c2.db"]
+    cands = [exe_dir / "stratcom_data" / "stratcom_c2.db", exe_dir.parent / "stratcom_data" / "stratcom_c2.db"]
+    if os.environ.get("LOCALAPPDATA"):
+        cands.append(Path(os.environ["LOCALAPPDATA"]) / APP_DATA_NAME / "stratcom_c2.db")
+    return cands
 
 
 def migrate_legacy_db(data_dir: Path) -> None:

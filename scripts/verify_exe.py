@@ -34,7 +34,8 @@ def main():
     env["STRATCOM_HEADLESS"] = "1"
     env["STRATCOM_PORT"] = "18923"
     # This script mutates data (casualties, bridges, saves...) -> always run against a throwaway data dir
-    tmp_data = tempfile.mkdtemp(prefix="stratcom_verify_")
+    (ROOT / ".tmp").mkdir(exist_ok=True)
+    tmp_data = tempfile.mkdtemp(prefix="stratcom_verify_", dir=ROOT / ".tmp")  # stay on the project drive
     env["STRATCOM_DATA_DIR"] = tmp_data
     print(f"Data dir (temp): {tmp_data}")
     proc = subprocess.Popen([str(EXE)], env=env)
