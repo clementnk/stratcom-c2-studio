@@ -1,0 +1,587 @@
+/* STRATCOM C2 Studio — application styles (extracted from index.html) */
+:root {
+  --bg-void: #08090B;
+  --bg-panel: #111316;
+  --bg-elev: #171A1F;
+  --border-dim: #23272F;
+  --border-hi: #343A46;
+  --tac-green: #94B94F;
+  --tac-green-bright: #A7D15A;
+  --tac-amber: #D4A74A;
+  --tac-red: #DC4C4C;
+  --text-main: #E5E7EB;
+  --text-muted: #7C8490;
+}
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0; height: 100%; width: 100%; overflow: hidden;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: var(--bg-void);
+  color: var(--text-main);
+  font-size: 12px;
+  user-select: none;
+}
+.mono { font-family: 'IBM Plex Mono', monospace; }
+
+/* Tactical Cards */
+.tac-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-dim);
+  border-radius: 4px;
+}
+.tac-card-head {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border-dim);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #A1A8B3;
+}
+
+/* Buttons & Inputs */
+.r-chip {
+  min-height: 24px;
+  padding: 3px 8px;
+  border: 1px solid var(--border-hi);
+  background: var(--bg-elev);
+  color: #D1D5DB;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: clamp(9px, 0.72vw, 10px);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  border-radius: 3px;
+  transition: all 0.15s ease;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+.r-chip.w-full { white-space: normal; text-align: center; text-overflow: clip; }
+.r-chip:hover { background: #20252D; border-color: #4B5563; color: #FFFFFF; }
+.r-chip.active {
+  background: rgba(148, 185, 79, 0.16);
+  color: var(--tac-green-bright);
+  border-color: rgba(148, 185, 79, 0.65);
+}
+.r-chip.danger {
+  background: rgba(220, 76, 76, 0.14);
+  color: #F87171;
+  border-color: rgba(220, 76, 76, 0.6);
+}
+.r-chip.danger:hover { background: rgba(220, 76, 76, 0.28); color: #FECACA; }
+.r-chip.warn {
+  background: rgba(212, 167, 74, 0.14);
+  color: #FCD34D;
+  border-color: rgba(212, 167, 74, 0.55);
+}
+
+.office-select, .office-input {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--border-hi);
+  background: #0D0F12;
+  color: var(--text-main);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  border-radius: 3px;
+  outline: none;
+}
+.office-select:focus, .office-input:focus { border-color: var(--tac-green); }
+
+/* Loss Strip */
+.loss-strip {
+  background: #0C0E11;
+  color: #D1D5DB;
+  border-bottom: 1px solid var(--border-dim);
+  display: flex;
+  align-items: center;
+  overflow-x: auto;
+}
+.loss-cell {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 11px;
+  background: #0F1115;
+  cursor: pointer;
+  border-right: 1px solid var(--border-dim);
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+.loss-cell:hover { background: #181C22; }
+.loss-flash { animation: flashRed 0.9s ease; }
+@keyframes flashRed {
+  0%, 100% { background: #0F1115; }
+  35% { background: rgba(220, 76, 76, 0.35); }
+}
+
+/* Dropdown Menu */
+.nav-dropdown { position: relative; }
+.nav-dropdown-panel {
+  display: none;
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  width: 290px;
+  background: #14171C;
+  border: 1px solid var(--border-hi);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.7);
+  z-index: 3000;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.nav-dropdown-panel.open { display: block; }
+.nav-dd-item {
+  width: 100%;
+  text-align: left;
+  padding: 9px 11px;
+  border-bottom: 1px solid var(--border-dim);
+  background: #14171C;
+  color: #E5E7EB;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.nav-dd-item:hover { background: #1C2128; }
+.nav-dd-item.active { background: rgba(148, 185, 79, 0.12); border-left: 2px solid var(--tac-green); }
+
+/* Dark Tactical Map (MapLibre GL WebGL) & IR/Topo Filter */
+#map { width: 100%; height: 100%; background: #090C10; }
+#map.map-ir-mode .maplibregl-canvas {
+  filter: contrast(1.18) brightness(0.92) saturate(0.95);
+}
+#map.map-topo-dark .maplibregl-canvas {
+  filter: hue-rotate(-18deg) contrast(1.28) brightness(1.06) saturate(1.15);
+}
+.maplibregl-ctrl-group {
+  background: #14171C !important;
+  border: 1px solid #2B313B !important;
+}
+.maplibregl-ctrl-group button {
+  background: #14171C !important;
+  color: #D1D5DB !important;
+  border-bottom-color: #2B313B !important;
+}
+.maplibregl-ctrl-group button:hover { background: #20252D !important; }
+.maplibregl-ctrl-icon { filter: invert(0.85); }
+.maplibregl-ctrl-attrib {
+  background: rgba(10, 12, 15, 0.72) !important;
+  color: #6B7280 !important;
+  font-size: 9px !important;
+}
+.maplibregl-ctrl-attrib a { color: #94B94F !important; }
+.maplibregl-popup-content {
+  background: #111419 !important;
+  color: #E5E7EB !important;
+  border: 1px solid #343A46 !important;
+  border-radius: 3px !important;
+  padding: 6px 9px !important;
+  font-family: 'Consolas', 'IBM Plex Mono', monospace !important;
+  font-size: 10px !important;
+  box-shadow: 0 8px 20px rgba(0,0,0,0.75) !important;
+}
+.maplibregl-popup-tip { border-top-color: #111419 !important; }
+.mono { font-family: 'Cascadia Mono', 'Consolas', 'IBM Plex Mono', monospace; }
+
+/* Bridge Tactical Marker */
+.bridge-marker {
+  display: flex; align-items: center; gap: 3px;
+  padding: 1px 5px; border-radius: 2px;
+  font-family: 'Consolas', monospace; font-size: 8.5px; font-weight: 700;
+  cursor: pointer; white-space: nowrap;
+  background: rgba(10, 13, 18, 0.88);
+  border: 1px solid #38BDF8; color: #38BDF8;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.65);
+}
+.bridge-marker.brg-flooded { border-color: #FB923C; color: #FDBA74; background: rgba(67, 20, 7, 0.9); }
+.bridge-marker.brg-destroyed { border-color: #EF4444; color: #FCA5A5; background: rgba(69, 10, 10, 0.92); text-decoration: line-through; }
+
+/* SRTM LOS Elevation Profile Overlay */
+#los-profile-panel {
+  display: none;
+  position: absolute;
+  bottom: 34px;
+  left: 12px;
+  width: 390px;
+  max-width: calc(100% - 24px);
+  background: rgba(11, 14, 18, 0.94);
+  border: 1px solid #343A46;
+  border-radius: 4px;
+  z-index: 1600;
+  pointer-events: auto;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.8);
+}
+#los-profile-panel.open { display: block; }
+
+/* Zombie / Biohazard Tactical Theme */
+.atc-zombie { color: #C084FC; }
+.atc-zombie .atc-icon-box {
+  background: rgba(59, 7, 100, 0.88);
+  border-color: #C084FC;
+  box-shadow: 0 0 12px rgba(192, 132, 252, 0.55);
+}
+.r-chip.bio {
+  background: rgba(168, 85, 247, 0.16);
+  color: #D8B4FE;
+  border-color: rgba(168, 85, 247, 0.6);
+}
+.r-chip.bio:hover { background: rgba(168, 85, 247, 0.30); color: #F5F3FF; }
+.r-chip.bio.active {
+  background: rgba(168, 85, 247, 0.36);
+  color: #FFFFFF;
+  border-color: #C084FC;
+  box-shadow: 0 0 10px rgba(168, 85, 247, 0.45);
+}
+#wx-map-overlay.wx-biohazard {
+  box-shadow: inset 0 0 58px rgba(147, 51, 234, 0.38);
+  background: radial-gradient(circle at 50% 50%, rgba(168, 85, 247, 0.04), rgba(88, 28, 135, 0.16));
+}
+
+/* HUD Reticle & Overlay */
+.hud-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 650;
+  box-shadow: inset 0 0 65px rgba(0, 0, 0, 0.72);
+}
+.hud-reticle {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 118px; height: 92px;
+}
+.hud-corner {
+  position: absolute;
+  width: 12px; height: 12px;
+  border-color: rgba(229, 231, 235, 0.55);
+  border-style: solid;
+}
+.hud-tl { top: 0; left: 0; border-width: 1.5px 0 0 1.5px; }
+.hud-tr { top: 0; right: 0; border-width: 1.5px 1.5px 0 0; }
+.hud-bl { bottom: 0; left: 0; border-width: 0 0 1.5px 1.5px; }
+.hud-br { bottom: 0; right: 0; border-width: 0 1.5px 1.5px 0; }
+
+/* Weather Visual Overlay on Tactical Map */
+#wx-map-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 640;
+  transition: background 0.5s ease, box-shadow 0.5s ease;
+}
+#wx-map-overlay.wx-fog {
+  background: radial-gradient(circle at 50% 50%, rgba(186, 200, 214, 0.16), rgba(148, 163, 184, 0.28));
+}
+#wx-map-overlay.wx-rain {
+  background-image: repeating-linear-gradient(108deg, rgba(147, 197, 253, 0.12) 0px, rgba(147, 197, 253, 0.12) 1px, transparent 1px, transparent 14px);
+  animation: wxRainFall 0.65s linear infinite;
+}
+#wx-map-overlay.wx-typhoon {
+  background-image: repeating-linear-gradient(122deg, rgba(248, 113, 113, 0.16) 0px, rgba(248, 113, 113, 0.16) 1.5px, transparent 1.5px, transparent 10px);
+  box-shadow: inset 0 0 42px rgba(220, 38, 38, 0.45);
+  animation: wxRainFall 0.35s linear infinite;
+}
+#wx-map-overlay.wx-flood {
+  background: linear-gradient(180deg, rgba(14, 116, 144, 0.12), rgba(15, 118, 110, 0.24));
+  box-shadow: inset 0 0 38px rgba(212, 167, 74, 0.42);
+}
+@keyframes wxRainFall {
+  from { background-position: 0 0; }
+  to { background-position: -32px 64px; }
+}
+
+/* ATC Map Symbols & Radar Data Blocks */
+.atc-wrap {
+  position: relative;
+  width: 0;
+  height: 0;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.atc-icon-box {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(9, 11, 14, 0.86);
+  border: 1.2px solid currentColor;
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.75);
+  transition: transform 0.15s ease;
+}
+.atc-wrap:hover .atc-icon-box { transform: translate(-50%, -50%) scale(1.12); }
+.atc-friendly { color: #A7D15A; }
+.atc-militia { color: #2DD4BF; }
+.atc-logistics { color: #38BDF8; }
+.atc-hostile { color: #F87171; }
+.atc-unk { color: #FCD34D; }
+
+.atc-selected .atc-icon-box {
+  box-shadow: 0 0 0 2px rgba(167, 209, 90, 0.85), 0 0 14px rgba(167, 209, 90, 0.45);
+  background: rgba(148, 185, 79, 0.24);
+}
+.atc-locked .atc-icon-box {
+  box-shadow: 0 0 0 2px #EF4444;
+  animation: pulseLock 1.1s infinite;
+}
+@keyframes pulseLock {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0.8); }
+  50% { box-shadow: 0 0 0 8px rgba(239,68,68,0); }
+}
+
+/* ATC Leader Line + Data Block */
+.atc-leader-svg {
+  position: absolute;
+  left: -220px;
+  top: -220px;
+  width: 440px;
+  height: 440px;
+  pointer-events: none;
+  overflow: visible;
+}
+.atc-block {
+  position: absolute;
+  left: 24px;
+  top: -26px;
+  padding: 2px 5px;
+  background: rgba(8, 10, 13, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-left: 2px solid currentColor;
+  font-family: 'IBM Plex Mono', monospace;
+  line-height: 1.25;
+  white-space: nowrap;
+  pointer-events: auto;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.65);
+  border-radius: 2px;
+}
+.atc-block.align-right {
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
+  border-right: 2px solid currentColor;
+  text-align: right;
+}
+.atc-line1 {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: currentColor;
+}
+.atc-line2 {
+  font-size: 8.5px;
+  color: #CBD5E1;
+  letter-spacing: 0.02em;
+}
+.atc-line3 {
+  font-size: 8px;
+  color: #94A3B8;
+}
+.atc-tag-warn { color: #FCD34D; font-weight: 700; }
+.atc-tag-lock { color: #FCA5A5; font-weight: 700; }
+
+/* Flying Missile Marker */
+.missile-wrap {
+  position: relative;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.missile-svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 0 6px currentColor);
+}
+.missile-atc {
+  position: absolute;
+  left: 10px;
+  top: -10px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 8px;
+  font-weight: 700;
+  padding: 1px 3px;
+  background: rgba(8, 10, 13, 0.88);
+  border-left: 1.5px solid currentColor;
+  white-space: nowrap;
+}
+
+/* Strategic Airbase / Naval Base Marker */
+.base-marker-wrap {
+  position: relative;
+  width: 0;
+  height: 0;
+  pointer-events: auto;
+}
+.base-marker-icon {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  width: 18px;
+  height: 18px;
+  background: rgba(10, 14, 18, 0.86);
+  border: 1px dashed rgba(56, 189, 248, 0.8);
+  color: #38BDF8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 9px;
+  font-weight: 700;
+  border-radius: 2px;
+}
+.base-marker-lbl {
+  position: absolute;
+  left: 12px;
+  top: -7px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 8px;
+  font-weight: 600;
+  color: #7DD3FC;
+  background: rgba(8, 10, 13, 0.78);
+  padding: 1px 4px;
+  border-radius: 2px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Context Menu */
+#ctx-menu {
+  display: none;
+  position: fixed;
+  z-index: 4000;
+  width: 265px;
+  background: #14171C;
+  border: 1px solid var(--border-hi);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.75);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.ctx-item {
+  width: 100%;
+  padding: 8px 10px;
+  font-size: 11px;
+  text-align: left;
+  background: #14171C;
+  color: #E5E7EB;
+  border: none;
+  border-bottom: 1px solid var(--border-dim);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  cursor: pointer;
+}
+.ctx-item:hover { background: #1E242D; }
+
+/* Dark Excel Personnel Sheet */
+.excel-grid-header {
+  display: grid;
+  grid-template-columns: 34px 52px 135px 115px 150px 44px 52px 92px 135px 92px 86px;
+  background: #171A20;
+  border-bottom: 1px solid var(--border-hi);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  color: #9CA3AF;
+  text-transform: uppercase;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.excel-grid-header > div {
+  padding: 6px 6px;
+  border-right: 1px solid var(--border-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.excel-row {
+  display: grid;
+  grid-template-columns: 34px 52px 135px 115px 150px 44px 52px 92px 135px 92px 86px;
+  height: 28px;
+  border-bottom: 1px solid #1C2027;
+  font-size: 11px;
+  align-items: center;
+  cursor: pointer;
+  background: #101216;
+  color: #D1D5DB;
+}
+.excel-row:hover { background: #181C23; }
+.excel-row.selected { background: rgba(148, 185, 79, 0.14) !important; border-left: 2px solid var(--tac-green); }
+.excel-row.row-kia { background: #131519; color: #6B7280; text-decoration: line-through; }
+.excel-row.row-wia { background: rgba(220, 76, 76, 0.12); }
+.excel-row > div {
+  padding: 0 6px;
+  border-right: 1px solid #1B1F26;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Modals & Toast */
+.modal-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.74);
+  backdrop-filter: blur(2px);
+  z-index: 5000;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+.modal-backdrop.open { display: flex; }
+.modal-card {
+  background: #12151A;
+  border: 1px solid var(--border-hi);
+  box-shadow: 0 24px 55px rgba(0, 0, 0, 0.8);
+  border-radius: 5px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: #E5E7EB;
+}
+#toast {
+  position: fixed;
+  bottom: 18px;
+  right: 18px;
+  z-index: 6000;
+  background: #15181E;
+  color: #E5E7EB;
+  border: 1px solid var(--border-hi);
+  border-left: 3px solid var(--tac-green);
+  padding: 9px 14px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  box-shadow: 0 10px 28px rgba(0,0,0,0.65);
+  display: none;
+  max-width: 430px;
+  border-radius: 3px;
+}
+
+/* Scrollbars */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: #0B0D10; }
+::-webkit-scrollbar-thumb { background: #2A303A; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #414957; }

@@ -1,7 +1,9 @@
 import json
 import os
 import re
+import shutil
 import subprocess
+import tempfile
 import time
 import urllib.request
 from pathlib import Path
@@ -9,7 +11,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 _SERVER_SRC = (ROOT / "app" / "backend" / "server.py").read_text(encoding="utf-8")
 APP_VERSION = re.search(r'^APP_VERSION\s*=\s*"([^"]+)"', _SERVER_SRC, re.M).group(1)
-EXE = ROOT / "dist" / f"STRATCOM_C2_Studio_{APP_VERSION}.exe"
+_NAME = f"STRATCOM_C2_Studio_{APP_VERSION}"
+EXE = ROOT / "dist" / _NAME / f"{_NAME}.exe"  # onedir build (v9.7+)
 
 
 def post(base: str, path: str, obj: dict) -> dict:
@@ -24,11 +27,16 @@ def post(base: str, path: str, obj: dict) -> dict:
 
 def main():
     print(f"EXE path: {EXE}")
-    print(f"EXE size: {EXE.stat().st_size / (1024 * 1024):.2f} MB")
+    bundle = sum(f.stat().st_size for f in EXE.parent.rglob("*") if f.is_file())
+    print(f"Bundle size: {bundle / (1024 * 1024):.2f} MB")
 
     env = os.environ.copy()
     env["STRATCOM_HEADLESS"] = "1"
     env["STRATCOM_PORT"] = "18923"
+    # This script mutates data (casualties, bridges, saves...) -> always run against a throwaway data dir
+    tmp_data = tempfile.mkdtemp(prefix="stratcom_verify_")
+    env["STRATCOM_DATA_DIR"] = tmp_data
+    print(f"Data dir (temp): {tmp_data}")
     proc = subprocess.Popen([str(EXE)], env=env)
     base = "http://127.0.0.1:18923"
 
@@ -54,28 +62,35 @@ def main():
 
         # Offline vendor assets + index.html (verify Zombie + HQ AI + Promotions bundled)
         with urllib.request.urlopen(base + "/", timeout=5) as r:
+            assert r.status == 200
             idx_html = r.read().decode("utf-8")
-            assert (
-                r.status == 200
-                and "startZombieOutbreak" in idx_html
-                and "executeHQSmartBattlePlan" in idx_html
-                and "decidePromotion" in idx_html
-                and "regenerateCampaignCast" in idx_html
-                and "regenerateAllCommanders" in idx_html
-                and "runEnemyInfrastructureAI" in idx_html
-                and "resolveInfrastructureImpact" in idx_html
-                and "DEPOT-HK" in idx_html
-                and "setAirAltitudeLayer" in idx_html
-                and "setSubDepthLayer" in idx_html
-                and "toggleEWJamming" in idx_html
-                and "fieldRepairUnitNow" in idx_html
-                and "reinforceUnitNow" in idx_html
-                and "ASW-TORP" in idx_html
-            )
-        for vp in ["/vendor/maplibre-gl.js", "/vendor/maplibre-gl.css", "/vendor/pmtiles.js", "/vendor/tailwindcss.js"]:
+        # app code lives in ordered classic scripts referenced by index.html -> check the whole bundle
+        for src in re.findall(r'<script src="(/assets/js/[^"]+)"', idx_html):
+            with urllib.request.urlopen(base + src, timeout=5) as r:
+                idx_html += r.read().decode("utf-8")
+        bundle_markers = [
+            "startZombieOutbreak",
+            "executeHQSmartBattlePlan",
+            "decidePromotion",
+            "regenerateCampaignCast",
+            "regenerateAllCommanders",
+            "runEnemyInfrastructureAI",
+            "resolveInfrastructureImpact",
+            "DEPOT-HK",
+            "setAirAltitudeLayer",
+            "setSubDepthLayer",
+            "toggleEWJamming",
+            "fieldRepairUnitNow",
+            "reinforceUnitNow",
+            "ASW-TORP",
+        ]
+        missing = [m for m in bundle_markers if m not in idx_html]
+        assert not missing, missing
+        for vp in ["/vendor/maplibre-gl.js", "/vendor/maplibre-gl.css", "/vendor/pmtiles.js", "/vendor/tailwind.min.css",
+                   "/assets/css/app.css", "/assets/css/fonts.css", "/assets/fonts/inter-latin-wght-normal.woff2"]:
             with urllib.request.urlopen(base + vp, timeout=5) as r:
                 raw = r.read()
-                assert r.status == 200 and len(raw) > 10000
+                assert r.status == 200 and len(raw) > 1000, vp
         print("3. OFFLINE FRONTEND, ZOMBIE, HQ-AI & PROMOTIONS: OK (100% zero-CDN)")
 
         # SRTM DEM
@@ -161,6 +176,7 @@ def main():
             proc.wait(timeout=5)
         except Exception:
             proc.kill()
+        shutil.rmtree(tmp_data, ignore_errors=True)
 
 
 if __name__ == "__main__":

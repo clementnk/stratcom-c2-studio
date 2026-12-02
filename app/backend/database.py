@@ -4,9 +4,11 @@ Handles 28,000+ (or 50,000+) soldier personnel records, multi-day 1:1 campaign s
 battle event history, and bridge integrity state without browser storage limits.
 """
 import json
+import logging
 import random
 import sqlite3
 import threading
+import time
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
@@ -52,6 +54,8 @@ DEFAULT_ROSTER_UNITS = [
     ("u-dq1",   "Đại đội Dân quân Tự vệ Đà Nẵng", "Dân quân Tự vệ", "Tổ hỏa lực vác vai & tuần tra cơ động"),
 ]
 
+
+log = logging.getLogger("stratcom.db")
 
 MAX_BATTLE_LOGS = 5000  # keep only the most recent N battle log rows
 
@@ -473,7 +477,12 @@ class StratcomDatabase:
     def list_save_slots(self) -> List[Dict]:
         with self._lock:
             rows = self.conn.execute(
-                "SELECT slot_id, title, scenario_name, sim_time, saved_at, LENGTH(payload_json) AS size_bytes FROM save_slots ORDER BY slot_id ASC"
+                """
+                SELECT slot_id, title, scenario_name, sim_time, saved_at, LENGTH(payload_json) AS size_bytes,
+                       json_extract(payload_json, '$.format.app') AS app_version,
+                       COALESCE(json_extract(payload_json, '$.format.schema'), 1) AS save_schema
+                FROM save_slots ORDER BY slot_id ASC
+                """
             ).fetchall()
         return [dict(r) for r in rows]
 
@@ -766,6 +775,34 @@ class StratcomDatabase:
                 (max(1, min(100, int(limit))),),
             ).fetchall()
         return [dict(r) for r in rows]
+
+    def backup_rotating(self, backup_dir: Path, keep: int = 5, min_interval_s: float = 3600.0) -> Optional[Path]:
+        """
+        Writes a compact, consistent snapshot of the DB (VACUUM INTO) to backup_dir and keeps the newest `keep`.
+        Uses its own connection so it can run in a background thread without blocking requests.
+        Skipped when the newest backup is younger than `min_interval_s` (frequent restarts don't churn backups).
+        """
+        try:
+            if not self.db_path.exists() or self.db_path.stat().st_size < 64 * 1024:
+                return None  # brand-new / empty DB: nothing worth backing up
+            backup_dir.mkdir(parents=True, exist_ok=True)
+            existing = list(backup_dir.glob("stratcom_c2_*.db"))
+            if existing and time.time() - max(p.stat().st_mtime for p in existing) < min_interval_s:
+                return None
+            target = backup_dir / f"stratcom_c2_{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}.db"
+            conn = sqlite3.connect(str(self.db_path), timeout=30)
+            try:
+                conn.execute("VACUUM INTO ?", (str(target),))
+            finally:
+                conn.close()
+            old = sorted(backup_dir.glob("stratcom_c2_*.db"), key=lambda p: p.name, reverse=True)
+            for p in old[keep:]:
+                p.unlink(missing_ok=True)
+            log.info("DB backup written: %s", target)
+            return target
+        except Exception:
+            log.exception("DB backup failed")
+            return None
 
     def get_db_stats(self) -> Dict:
         with self._lock:

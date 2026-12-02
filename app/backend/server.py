@@ -3,12 +3,15 @@ Multi-threaded Local HTTP, PMTiles Range Server & REST API Backend for STRATCOM 
 Zero external web framework dependencies (uses Python stdlib http.server.ThreadingHTTPServer).
 """
 import json
+import logging
 import mimetypes
 import os
 import re
 import shutil
+import sqlite3
 import sys
-import traceback
+import threading
+import time
 import urllib.parse
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -19,12 +22,24 @@ from .database import StratcomDatabase
 from .dem_engine import SRTMDEMEngine
 from .osm_routing import OSMRoutingEngine
 
-APP_VERSION = "v9.6"
+APP_VERSION = "v9.7"
+log = logging.getLogger("stratcom.server")
 MAX_JSON_BODY = 32 * 1024 * 1024  # 32 MB (campaign saves can be large)
 RANGE_RE = re.compile(r"bytes=(\d*)-(\d*)$")
 SOLDIER_RE = re.compile(r"^/api/soldiers/(\d+)$")
 SOLDIER_FAV_RE = re.compile(r"^/api/soldiers/(\d+)/fav$")
 SAVE_RE = re.compile(r"^/api/saves/(\d+)$")
+# Fixed MIME map: the Windows registry can report wrong types (e.g. text/plain for .css -> browser refuses it)
+STATIC_MIME = {
+    ".html": "text/html; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".json": "application/json; charset=utf-8",
+    ".woff2": "font/woff2",
+    ".png": "image/png",
+    ".svg": "image/svg+xml",
+    ".pmtiles": "application/vnd.pmtiles",
+}
 
 
 class BadRequest(Exception):
@@ -38,14 +53,65 @@ def get_resource_root() -> Path:
     return Path(__file__).resolve().parent.parent
 
 
+APP_DATA_NAME = "STRATCOM_C2_Studio"
+
+
 def get_writable_data_dir() -> Path:
-    """Returns writable directory next to .exe (for persistent SQLite DB), or app/data in dev mode."""
-    if getattr(sys, "frozen", False):
-        d = Path(sys.executable).resolve().parent / "stratcom_data"
+    """
+    Writable directory for the persistent SQLite DB, backups, logs and the browser profile:
+    - $STRATCOM_DATA_DIR if set (tests / verify_exe keep real data untouched)
+    - frozen + 'portable.txt' next to the .exe -> <exe dir>/stratcom_data (USB / portable use)
+    - frozen (default) -> %LOCALAPPDATA%/STRATCOM_C2_Studio: survives app upgrades & rebuilds
+      (the app folder can be replaced freely) and is writable even under Program Files
+    - dev mode -> app/data
+    """
+    env_dir = os.environ.get("STRATCOM_DATA_DIR")
+    if env_dir:
+        d = Path(env_dir)
+    elif getattr(sys, "frozen", False):
+        exe_dir = Path(sys.executable).resolve().parent
+        if (exe_dir / "portable.txt").exists():
+            d = exe_dir / "stratcom_data"
+        else:
+            base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+            d = Path(base) / APP_DATA_NAME
     else:
         d = Path(__file__).resolve().parent.parent / "data"
     d.mkdir(parents=True, exist_ok=True)
     return d
+
+
+def legacy_db_candidates() -> list:
+    """Where older builds kept the campaign DB (next to the exe, or beside the exe's folder)."""
+    exe_dir = Path(sys.executable).resolve().parent
+    return [exe_dir / "stratcom_data" / "stratcom_c2.db", exe_dir.parent / "stratcom_data" / "stratcom_c2.db"]
+
+
+def migrate_legacy_db(data_dir: Path) -> None:
+    """
+    First run of a build with a new data location: copy the campaign DB (personnel, saves, logs, bridges)
+    from the newest legacy location so nothing is lost. The legacy copy is left untouched.
+    """
+    if not getattr(sys, "frozen", False) or os.environ.get("STRATCOM_DATA_DIR"):
+        return
+    dest = data_dir / "stratcom_c2.db"
+    if dest.exists():
+        return
+    found = [c for c in legacy_db_candidates() if c.exists() and c.resolve() != dest.resolve()]
+    if not found:
+        return
+    legacy = max(found, key=lambda c: c.stat().st_mtime)
+    try:
+        src = sqlite3.connect(f"file:{legacy}?mode=ro", uri=True)
+        dst = sqlite3.connect(str(dest))
+        with dst:
+            src.backup(dst)
+        src.close()
+        dst.close()
+        log.info("Migrated legacy DB %s -> %s", legacy, dest)
+    except Exception:
+        log.exception("Legacy DB migration failed")
+        dest.unlink(missing_ok=True)
 
 
 class StratcomAppContext:
@@ -54,12 +120,22 @@ class StratcomAppContext:
         self.web_dir = (self.res_root / "web").resolve()
         self.bundled_data_dir = self.res_root / "data"
         self.writable_data_dir = get_writable_data_dir()
+        migrate_legacy_db(self.writable_data_dir)
 
         self.dem = SRTMDEMEngine(self.bundled_data_dir)
         self.db = StratcomDatabase(self.writable_data_dir / "stratcom_c2.db")
+        # Rotating backup of the DB as it was at startup (runs in background, keeps last 5)
+        threading.Thread(
+            target=self.db.backup_rotating, args=(self.writable_data_dir / "backups", 5), daemon=True
+        ).start()
         self.db.ensure_soldiers_initialized(28000)
         self.router = OSMRoutingEngine(initial_bridges=self.db.get_bridge_states())
         self.pmtiles_path = self.bundled_data_dir / "vietnam_tactical.pmtiles"
+
+        # Browser liveness (used by the launcher watchdog to exit when the UI is closed)
+        self.started_at = time.monotonic()
+        self.last_heartbeat: Optional[float] = None
+        self.bye_at: Optional[float] = None
 
 
 def _f(d: Dict, key: str, default: Any = None) -> float:
@@ -87,9 +163,8 @@ def make_handler(ctx: StratcomAppContext):
         protocol_version = "HTTP/1.1"
 
         def log_message(self, format: str, *args: Any) -> None:
-            # Keep console clean unless debugging
-            if os.environ.get("STRATCOM_DEBUG"):
-                super().log_message(format, *args)
+            # Access log goes to the debug log level (stdout/stderr are absent in the windowed .exe)
+            log.debug("%s - %s", self.address_string(), format % args)
 
         # ---------------------------------------------------------------- helpers
         def _send_json(self, obj: Any, status: int = 200) -> None:
@@ -119,6 +194,17 @@ def make_handler(ctx: StratcomAppContext):
                 raise BadRequest("JSON body must be an object")
             return data
 
+        def _discard_body(self) -> None:
+            try:
+                remaining = min(int(self.headers.get("Content-Length", "0") or "0"), MAX_JSON_BODY)
+            except ValueError:
+                return
+            while remaining > 0:
+                chunk = self.rfile.read(min(remaining, 65536))
+                if not chunk:
+                    break
+                remaining -= len(chunk)
+
         def _is_trusted_request(self) -> bool:
             """
             Blocks other websites open in the user's browser from driving the local API:
@@ -136,16 +222,20 @@ def make_handler(ctx: StratcomAppContext):
 
         def _dispatch(self, handler) -> None:
             if not self._is_trusted_request():
+                # Drain any request body before replying, then close: replying to an unread body makes
+                # Windows reset the socket and the client sees "connection reset" instead of the 403.
+                self._discard_body()
+                self.close_connection = True
                 return self._send_json({"error": "Forbidden origin"}, HTTPStatus.FORBIDDEN)
             try:
                 handler()
             except BadRequest as e:
+                self.close_connection = True
                 self._send_json({"error": str(e)}, HTTPStatus.BAD_REQUEST)
             except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
                 pass  # client went away
             except Exception as e:  # pragma: no cover - last-resort guard
-                if os.environ.get("STRATCOM_DEBUG"):
-                    traceback.print_exc()
+                log.exception("Unhandled error on %s %s", self.command, self.path)
                 try:
                     self._send_json({"error": f"Internal error: {type(e).__name__}: {e}"}, HTTPStatus.INTERNAL_SERVER_ERROR)
                 except Exception:
@@ -156,7 +246,12 @@ def make_handler(ctx: StratcomAppContext):
                 self.send_error(HTTPStatus.NOT_FOUND, "File not found")
                 return
             size = file_path.stat().st_size
-            ctype = content_type or mimetypes.guess_type(str(file_path))[0] or "application/octet-stream"
+            ctype = (
+                content_type
+                or STATIC_MIME.get(file_path.suffix.lower())
+                or mimetypes.guess_type(str(file_path))[0]
+                or "application/octet-stream"
+            )
             range_hdr = self.headers.get("Range")
 
             if range_hdr and not head_only:
@@ -483,6 +578,16 @@ def make_handler(ctx: StratcomAppContext):
                     category=str(body.get("category", "C2")),
                 )
                 return self._send_json({"id": lid})
+
+            # --- UI liveness (launcher watchdog) ---
+            if path == "/api/heartbeat":
+                ctx.last_heartbeat = time.monotonic()
+                ctx.bye_at = None
+                return self._send_json({"ok": True})
+
+            if path == "/api/bye":
+                ctx.bye_at = time.monotonic()
+                return self._send_json({"ok": True})
 
             if path == "/api/logs/batch":
                 entries = body.get("entries", [])
