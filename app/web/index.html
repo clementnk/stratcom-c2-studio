@@ -361,93 +361,119 @@
     </div>
   </section>
 
-  <!-- ==================== 4B. VIEW 3: [LOG] CHỈ THỊ HQ, ĐƯỜNG SẮT BẮC-NAM, AUTO-RESTOCK & VẬN TẢI ==================== -->
+  <!-- ==================== 4B. VIEW 3: [LOG] ĐIỀU PHỐI VẬN TẢI (3 TAB GỌN GÀNG, DỄ TƯƠNG TÁC) ==================== -->
   <section id="view-logistics" class="hidden flex-1 flex flex-col min-h-0 overflow-hidden bg-[#08090B] p-2 gap-2">
-    <div class="tac-card px-3 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
-      <div>
-        <div class="mono text-xs font-bold uppercase tracking-wider text-slate-100">[LOG] Chỉ thị HQ, Vận tải Liên miền (Đường sắt/Biển/Bộ/Mi-17) & Auto-Restock</div>
-        <div class="text-[10.5px] text-slate-400">Kéo hàng từ Kho Bắc/Nam về Kho Trung bằng Tàu hỏa, lập tuyến tự động, chọn Ngụy trang/Hộ tống & sửa cầu Đường sắt.</div>
+    <!-- Thanh Sub-Tab Vận tải (Gọn, thoáng, không chồng chéo) -->
+    <div class="tac-card px-2.5 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button id="btn-logtab-active" onclick="switchLogisticsSubTab('active')" class="r-chip active px-2.5 py-1.5">📨 CHỈ THỊ &amp; ĐOÀN XE</button>
+        <button id="btn-logtab-dispatch" onclick="switchLogisticsSubTab('dispatch')" class="r-chip px-2.5 py-1.5">🚀 LẬP CHUYẾN &amp; TỰ ĐỘNG</button>
+        <button id="btn-logtab-infra" onclick="switchLogisticsSubTab('infra')" class="r-chip px-2.5 py-1.5">⛺ TẬP KẾT &amp; CẦU Đ.SẮT</button>
       </div>
-      <div class="flex items-center gap-1.5">
-        <button onclick="switchView('factories')" class="r-chip active">🏭 XƯỞNG</button>
-        <button onclick="switchView('personnel')" class="r-chip">👔 NHÂN SỰ</button>
-        <button onclick="switchView('map')" class="r-chip">🗺 BẢN ĐỒ</button>
+      <span id="log-driver-summary" class="mono text-[10px] font-bold text-[#2E5233]">Tổ lái sẵn sàng: 14/14</span>
+    </div>
+
+    <!-- SUB-TAB 1: CHỈ THỊ TỪ HQ & ĐOÀN VẬN TẢI ĐANG CHẠY -->
+    <div id="log-tab-active" class="flex-1 overflow-y-auto space-y-2.5 pb-16 lg:pb-2">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+        <div class="tac-card flex flex-col">
+          <div class="tac-card-head">
+            <span>📨 CHỈ THỊ TỪ BỘ TƯ LỆNH (1 CHẠM ĐỂ ĐIỀU XE)</span>
+            <span class="text-amber-300">ƯU TIÊN</span>
+          </div>
+          <div id="directives-list" class="p-2.5 space-y-2"></div>
+        </div>
+
+        <div class="tac-card flex flex-col">
+          <div class="tac-card-head">
+            <span>🚚 ĐOÀN VẬN TẢI ĐANG HÀNH QUÂN (TIẾN ĐỘ &amp; ETA)</span>
+          </div>
+          <div id="active-convoys-list" class="p-2.5 space-y-2"></div>
+        </div>
       </div>
     </div>
 
-    <div class="flex-1 grid grid-cols-1 lg:grid-cols-3 gap-2 min-h-0 overflow-y-auto lg:overflow-hidden">
-      <!-- CỘT 1: CHỈ THỊ HQ & CẦU ĐƯỜNG SẮT BẮC-NAM -->
-      <div class="tac-card flex flex-col min-h-0 overflow-hidden">
-        <div class="tac-card-head"><span>📨 CHỈ THỊ TỪ BỘ TƯ LỆNH (NPC HQ)</span><span class="text-amber-300">ƯU TIÊN</span></div>
-        <div id="directives-list" class="flex-1 overflow-y-auto p-2 space-y-2"></div>
-        <div class="tac-card-head">🚂 CẦU ĐƯỜNG SẮT BẮC–NAM & CÔNG BINH</div>
-        <div id="rail-bridges-list" class="p-2 space-y-1.5 max-h-44 overflow-y-auto"></div>
-      </div>
+    <!-- SUB-TAB 2: LẬP CHUYẾN VẬN TẢI MỚI & TUYẾN TỰ ĐỘNG -->
+    <div id="log-tab-dispatch" class="hidden flex-1 overflow-y-auto space-y-2.5 pb-16 lg:pb-2">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+        <div class="tac-card flex flex-col">
+          <div class="tac-card-head">🚀 TẠO CHUYẾN VẬN TẢI MỚI</div>
+          <div class="p-3 space-y-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label class="mono text-[10px] font-bold text-slate-400 block mb-1">1. KHO XUẤT PHÁT</label>
+                <select id="disp-origin-select" class="office-select w-full h-9 text-[12px]" onchange="refreshDispatchDropdowns(true)">
+                  <option value="KHO-TRUNG">🏛 Kho Trung (Hòa Khánh)</option>
+                  <option value="KHO-BAC">🏛 Kho Bắc (Hà Nội)</option>
+                  <option value="KHO-NAM">🏛 Kho Nam (Biên Hòa)</option>
+                </select>
+              </div>
+              <div>
+                <label class="mono text-[10px] font-bold text-slate-400 block mb-1">2. PHƯƠNG TIỆN VẬN TẢI</label>
+                <select id="disp-mode-select" class="office-select w-full h-9 text-[12px]">
+                  <option value="TRUCK">🚚 Xe tải Đường bộ (30đv)</option>
+                  <option value="TRAIN">🚂 Tàu hỏa Bắc–Nam (90đv)</option>
+                  <option value="HELI">🚁 Trực thăng Mi-17 (12đv)</option>
+                  <option value="SHIP">🚢 Tàu biển Ven bờ (60đv)</option>
+                </select>
+              </div>
+            </div>
 
-      <!-- CỘT 2: LẬP CHUYẾN VẬN TẢI, HỘ TỐNG & AUTO-RESTOCK -->
-      <div class="tac-card flex flex-col min-h-0 overflow-hidden">
-        <div class="tac-card-head">🚚 LẬP CHUYẾN VẬN TẢI & ĐỊNH TUYẾN TỰ ĐỘNG</div>
-        <div class="p-2 space-y-1.5 border-b border-[#23272F] bg-[#101318]">
-          <div class="grid grid-cols-2 gap-1.5">
             <div>
-              <label class="mono text-[9px] text-slate-400 block mb-0.5">KHO XUẤT PHÁT</label>
-              <select id="disp-origin-select" class="office-select w-full" onchange="refreshDispatchDropdowns()">
-                <option value="KHO-TRUNG">🏛 Kho Trung (Hòa Khánh)</option>
-                <option value="KHO-BAC">🏛 Kho Bắc (Hà Nội)</option>
-                <option value="KHO-NAM">🏛 Kho Nam (Biên Hòa)</option>
-              </select>
+              <label class="mono text-[10px] font-bold text-slate-400 block mb-1">3. ĐIỂM ĐẾN (TẬP KẾT / KHO MIỀN / ĐƠN VỊ)</label>
+              <select id="disp-target-select" class="office-select w-full h-9 text-[12px]"></select>
             </div>
+
             <div>
-              <label class="mono text-[9px] text-slate-400 block mb-0.5">PHƯƠNG TIỆN</label>
-              <select id="disp-mode-select" class="office-select w-full">
-                <option value="TRUCK">🚚 Xe tải (30đv)</option>
-                <option value="TRAIN">🚂 Tàu hỏa Bắc–Nam (90đv)</option>
-                <option value="HELI">🚁 Mi-17 Khẩn (12đv)</option>
-                <option value="SHIP">🚢 Tàu biển (60đv)</option>
-              </select>
+              <label class="mono text-[10px] font-bold text-slate-400 block mb-1">4. HÀNG HÓA TỪ KHO XUẤT</label>
+              <select id="disp-cargo-select" class="office-select w-full h-9 text-[12px]"></select>
             </div>
-          </div>
-          <div>
-            <label class="mono text-[9px] text-slate-400 block mb-0.5">ĐIỂM ĐẾN (TẬP KẾT / KHO MIỀN / ĐƠN VỊ)</label>
-            <select id="disp-target-select" class="office-select w-full"></select>
-          </div>
-          <div>
-            <label class="mono text-[9px] text-slate-400 block mb-0.5">HÀNG HÓA TỪ KHO XUẤT</label>
-            <select id="disp-cargo-select" class="office-select w-full"></select>
-          </div>
-          <div class="grid grid-cols-3 gap-1.5">
-            <div>
-              <label class="mono text-[9px] text-slate-400 block mb-0.5">SỐ LƯỢNG</label>
-              <input id="disp-qty-input" type="number" min="1" max="90" value="10" class="office-input w-full" />
+
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="mono text-[10px] font-bold text-slate-400 block mb-1">SỐ LƯỢNG</label>
+                <input id="disp-qty-input" type="number" min="1" max="90" value="10" class="office-input w-full h-9 text-[12px]" />
+              </div>
+              <div>
+                <label class="mono text-[10px] font-bold text-slate-400 block mb-1">QUÂN DỰ BỊ</label>
+                <input id="disp-troops-input" type="number" min="0" max="250" step="20" value="0" class="office-input w-full h-9 text-[12px]" />
+              </div>
+              <div>
+                <label class="mono text-[10px] font-bold text-slate-400 block mb-1">BẢO VỆ</label>
+                <select id="disp-prot-select" class="office-select w-full h-9 text-[12px]">
+                  <option value="STANDARD">Chuẩn</option>
+                  <option value="NIGHT_CAMO">🌙 Chạy đêm</option>
+                  <option value="ESCORT">🛡 Hộ tống</option>
+                </select>
+              </div>
             </div>
-            <div>
-              <label class="mono text-[9px] text-slate-400 block mb-0.5">QUÂN DỰ BỊ</label>
-              <input id="disp-troops-input" type="number" min="0" max="250" step="20" value="0" class="office-input w-full" />
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+              <button type="button" onclick="submitCustomConvoyForm()" class="r-chip active w-full py-2.5 text-[11.5px]">🚀 XUẤT PHÁT NGAY</button>
+              <button type="button" onclick="addAutoRestockRule()" class="r-chip warn w-full py-2.5 text-[11.5px]">🔁 LƯU TUYẾN TỰ ĐỘNG</button>
             </div>
-            <div>
-              <label class="mono text-[9px] text-slate-400 block mb-0.5">BẢO VỆ</label>
-              <select id="disp-prot-select" class="office-select w-full">
-                <option value="STANDARD">Chuẩn</option>
-                <option value="NIGHT_CAMO">🌙 Chạy đêm (+1T)</option>
-                <option value="ESCORT">🛡 Hộ tống (+4.5T)</option>
-              </select>
-            </div>
-          </div>
-          <div class="grid grid-cols-2 gap-1.5 pt-0.5">
-            <button onclick="submitCustomConvoyForm()" class="r-chip active w-full py-1.5">🚀 XUẤT PHÁT NGAY</button>
-            <button onclick="addAutoRestockRule()" class="r-chip warn w-full py-1.5">🔁 LƯU TUYẾN TỰ ĐỘNG</button>
           </div>
         </div>
-        <div class="tac-card-head">ĐOÀN VẬN TẢI ĐANG HÀNH QUÂN</div>
-        <div id="active-convoys-list" class="flex-1 overflow-y-auto p-2 space-y-1.5"></div>
-      </div>
 
-      <!-- CỘT 3: ĐIỂM TẬP KẾT & DANH SÁCH AUTO-RESTOCK -->
-      <div class="tac-card flex flex-col min-h-0 overflow-hidden">
-        <div class="tac-card-head">⛺ ĐIỂM TẬP KẾT TIỀN PHƯƠNG</div>
-        <div id="staging-points-list" class="flex-1 overflow-y-auto p-2 space-y-1.5"></div>
-        <div class="tac-card-head">🔁 TUYẾN ĐỊNH KỲ (AUTO-RESTOCK)</div>
-        <div id="auto-routes-list" class="p-2 space-y-1.5 max-h-44 overflow-y-auto"></div>
+        <div class="tac-card flex flex-col">
+          <div class="tac-card-head">🔁 DANH SÁCH TUYẾN ĐỊNH KỲ (AUTO-RESTOCK)</div>
+          <div id="auto-routes-list" class="p-2.5 space-y-2"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SUB-TAB 3: ĐIỂM TẬP KẾT & CẦU ĐƯỜNG SẮT BẮC-NAM -->
+    <div id="log-tab-infra" class="hidden flex-1 overflow-y-auto space-y-2.5 pb-16 lg:pb-2">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+        <div class="tac-card flex flex-col">
+          <div class="tac-card-head">⛺ 4 ĐIỂM TẬP KẾT TIỀN PHƯƠNG (TỰ CẤP CHO ĐƠN VỊ)</div>
+          <div id="staging-points-list" class="p-2.5 space-y-2"></div>
+        </div>
+
+        <div class="tac-card flex flex-col">
+          <div class="tac-card-head">🚂 CẦU ĐƯỜNG SẮT BẮC–NAM &amp; CÔNG BINH SỬA CẦU</div>
+          <div id="rail-bridges-list" class="p-2.5 space-y-2"></div>
+        </div>
       </div>
     </div>
   </section>

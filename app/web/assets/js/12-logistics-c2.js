@@ -544,13 +544,14 @@ async function dispatchLogisticsConvoy(opts) {
   }
 
   const hrSpd = typeof getConvoySpeedMult === 'function' ? getConvoySpeedMult() : 1.0;
+  const totalDistKm = Math.max(1, haversineKm(orig.lat, orig.lng, destLat, destLng));
   LOG_C2.convoys.push({
     id: convId, originDepot: orig.id, originName: orig.code,
     targetType, targetId, targetName: destName,
     cargoCode: cargoCode || 'TROOPS', cargoName: wh ? wh.name : 'Quân dự bị',
     qty: actualQty, troops: actualTroops, mode, protection,
     speedKmh: Math.round(tm.speedKmh * pm.speedMult * hrSpd),
-    lat: orig.lat, lng: orig.lng, destLat, destLng,
+    lat: orig.lat, lng: orig.lng, destLat, destLng, totalDistKm,
     routeWaypoints: waypoints, hp: 100, directiveId
   });
 
@@ -1161,38 +1162,67 @@ function renderDispatchView() {
     }).join('');
   }
 
-  // 5. Đoàn vận tải đang chạy
+  // 5. Đoàn vận tải đang chạy (có thanh tiến độ % & km còn lại)
   const convBox = document.getElementById('active-convoys-list');
+  const drvEl = document.getElementById('log-driver-summary');
+  const freeD = typeof getFreeDrivers === 'function' ? getFreeDrivers() : 10;
+  const totD = typeof LOG_HR !== 'undefined' ? LOG_HR.driversTotal : 14;
+  if (drvEl) drvEl.textContent = `Tổ lái: ${freeD}/${totD} • Đã giao: ${LOG_C2.convoysDelivered}`;
+
   if (convBox) {
-    const freeD = typeof getFreeDrivers === 'function' ? getFreeDrivers() : 10;
-    const totD = typeof LOG_HR !== 'undefined' ? LOG_HR.driversTotal : 14;
-    const head = `<div class="mono text-[9.5px] text-slate-400 pb-1">Tổ lái sẵn sàng: <strong class="text-amber-300">${freeD}/${totD}</strong> • Đã giao: ${LOG_C2.convoysDelivered} • Tổn thất: ${LOG_C2.convoysLost}</div>`;
-    convBox.innerHTML = head + (LOG_C2.convoys.length === 0
-      ? `<div class="p-2 text-center mono text-[10px] text-slate-500">Chưa có đoàn vận tải nào trên đường.</div>`
+    convBox.innerHTML = LOG_C2.convoys.length === 0
+      ? `<div class="p-4 text-center mono text-[10.5px] text-slate-500">Chưa có đoàn vận tải nào đang chạy.<br/>Bấm <b>🚚 XE TẢI</b> ở Chỉ thị hoặc sang tab <b>🚀 LẬP CHUYẾN</b> để điều xe!</div>`
       : LOG_C2.convoys.map(c => {
         const dist = haversineKm(c.lat, c.lng, c.destLat, c.destLng);
+        const tot = c.totalDistKm || Math.max(dist, 1);
+        const pct = Math.max(2, Math.min(99, Math.round((1 - dist / tot) * 100)));
         const etaSec = (dist / Math.max(10, c.speedKmh)) * 3600;
         const ico = c.mode === 'TRAIN' ? '🚂' : (c.mode === 'HELI' ? '🚁' : (c.mode === 'SHIP' ? '🚢' : '🚚'));
         return `
-          <div class="border border-[#23272F] bg-[#12151B] rounded-[3px] p-1.5 mono text-[9.5px] cursor-pointer hover:border-[#94B94F]" onclick="switchView('map'); panMapTo(${c.lat}, ${c.lng})">
-            <div class="flex justify-between"><span class="font-bold text-amber-300">${ico} ${c.id}: ${c.originName} → ${c.targetName}</span><span class="text-[#A7D15A]">${formatDuration(etaSec)}</span></div>
-            <div class="text-slate-300">${c.qty} ${c.cargoCode}${c.troops ? ' +' + c.troops + ' quân' : ''} • ${c.protection} • HP ${c.hp}%</div>
+          <div class="border border-[#C4B89E] bg-[#F1EBDD] rounded-[4px] p-2.5 mono text-[10px] space-y-1.5 cursor-pointer hover:border-[#2E5233]" onclick="switchView('map'); panMapTo(${c.lat}, ${c.lng})">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-[#1F2A22]">${ico} ${c.id}: ${c.originName} → ${c.targetName}</span>
+              <span class="font-bold text-[#2E5233]">${pct}% • ETA ${formatDuration(etaSec)}</span>
+            </div>
+            <div class="w-full h-2 bg-[#DED6C3] rounded-full overflow-hidden">
+              <div class="h-full bg-[#2E5233]" style="width:${pct}%"></div>
+            </div>
+            <div class="flex items-center justify-between text-[9.5px] text-[#556157]">
+              <span>Hàng: <strong>${c.qty} ${c.cargoCode}</strong>${c.troops ? ` + ${c.troops} quân` : ''}</span>
+              <span>Còn ${dist.toFixed(1)} km • HP ${c.hp}%</span>
+            </div>
           </div>
         `;
-      }).join(''));
+      }).join('');
   }
 }
 
-function refreshDispatchDropdowns() {
+function switchLogisticsSubTab(tab) {
+  ['active', 'dispatch', 'infra'].forEach(t => {
+    const pane = document.getElementById('log-tab-' + t);
+    const btn = document.getElementById('btn-logtab-' + t);
+    if (pane) pane.classList.toggle('hidden', t !== tab);
+    if (btn) btn.classList.toggle('active', t === tab);
+  });
+  if (tab === 'dispatch') refreshDispatchDropdowns(true);
+  renderDispatchView();
+}
+
+function refreshDispatchDropdowns(force = false) {
   const selOrig = document.getElementById('disp-origin-select');
   const selTarget = document.getElementById('disp-target-select');
   const selCargo = document.getElementById('disp-cargo-select');
+  // Không ghi đè dropdown khi người dùng đang tương tác trên điện thoại/máy tính!
+  const activeTag = document.activeElement ? document.activeElement.tagName : '';
+  if (!force && (activeTag === 'SELECT' || activeTag === 'INPUT')) return;
+  if (!force && selTarget && selTarget.options.length > 0 && selCargo && selCargo.options.length > 0) return;
+
   const origId = selOrig ? selOrig.value || 'KHO-TRUNG' : 'KHO-TRUNG';
 
   if (selTarget) {
     const cur = selTarget.value;
-    const depOpts = Object.values(LOG_C2.depots).map(d => `<option value="depot:${d.id}">🏛 ${d.code} — Chuyển kho Liên miền</option>`).join('');
     const spOpts = LOG_C2.stagingPoints.map(s => `<option value="staging:${s.id}">⛺ ${s.code} — ${s.name}</option>`).join('');
+    const depOpts = Object.values(LOG_C2.depots).map(d => `<option value="depot:${d.id}">🏛 ${d.code} — Chuyển kho Liên miền</option>`).join('');
     const unitOpts = UNITS.filter(u => u.side === 'friendly' && u.hp > 0 && u.code !== 'SUP')
       .map(u => `<option value="unit:${u.id}">🎯 ${u.callsign} (Đạn ${Math.round(u.ammoPct)}% / Dầu ${Math.round(u.fuelPct)}%)</option>`).join('');
     selTarget.innerHTML = `<optgroup label="Điểm Tập Kết Tiền Phương">${spOpts}</optgroup><optgroup label="Tổng kho Liên miền (Dùng Tàu hỏa / Tàu biển)">${depOpts}</optgroup><optgroup label="Đơn vị Tiền phương">${unitOpts}</optgroup>`;
@@ -1205,7 +1235,7 @@ function refreshDispatchDropdowns() {
   }
 }
 
-function submitCustomConvoyForm() {
+async function submitCustomConvoyForm() {
   const originDepot = document.getElementById('disp-origin-select')?.value || 'KHO-TRUNG';
   const targetVal = document.getElementById('disp-target-select')?.value || '';
   const cargoCode = document.getElementById('disp-cargo-select')?.value || 'LOG-FUEL';
@@ -1215,7 +1245,8 @@ function submitCustomConvoyForm() {
   const protection = document.getElementById('disp-prot-select')?.value || 'STANDARD';
   const [targetType, targetId] = targetVal.split(':');
   if (!targetId) { showToast('Hãy chọn Điểm đến!'); return; }
-  dispatchLogisticsConvoy({ originDepot, targetType, targetId, cargoCode, qty, troops, mode, protection });
+  const ok = await dispatchLogisticsConvoy({ originDepot, targetType, targetId, cargoCode, qty, troops, mode, protection });
+  if (ok) switchLogisticsSubTab('active');
 }
 
 function renderLogisticsC2All() {
