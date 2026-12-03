@@ -80,13 +80,15 @@
 
     <!-- Right Strategic Actions + Clock/Speed -->
     <div class="flex items-center gap-1.5 shrink-0">
+      <!-- Luôn hiển thị trên cả Điện thoại & Máy tính -->
+      <button onclick="openScenarioModal()" class="r-chip active px-2" title="Chọn / Tạo Kịch bản Chiến dịch (Scenario)">SCEN</button>
+      <button onclick="openSaveModal()" class="r-chip px-2" title="Lưu / Nạp tiến độ JSON">SAVE</button>
+
       <div id="desktop-header-actions" class="flex items-center gap-1">
         <button onclick="switchView('factories')" class="r-chip active" title="Vận hành Xưởng Sản xuất, Nguyên liệu & Kho 3 Miền">🏭 XƯỞNG</button>
         <button onclick="switchView('logistics')" class="r-chip warn" title="Chỉ thị HQ, Tàu hỏa Bắc-Nam, Auto-Restock & Vận tải">🚚 CHỈ THỊ [<span id="dir-badge-cnt">2</span>]</button>
         <button onclick="switchView('personnel')" class="r-chip" title="Quản trị Nhân sự, Cấp Cục, Quản đốc & Quân số">👔 NHÂN SỰ</button>
-        <button onclick="openScenarioModal()" class="r-chip">SCEN</button>
         <button onclick="openObjectivesModal()" class="r-chip">OBJ</button>
-        <button onclick="openSaveModal()" class="r-chip">SAVE</button>
         <button onclick="toggleAudioMute()" id="btn-sfx-toggle" class="r-chip active" title="Bật/Tắt âm thanh">SFX ON</button>
       </div>
 

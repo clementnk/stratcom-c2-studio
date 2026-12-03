@@ -138,45 +138,27 @@ function initMapLibreMap() {
     style: {
       version: 8,
       sources: {
-        'vn-neighbors': { type: 'geojson', data: vec.neighbors },
-        'vn-land': { type: 'geojson', data: vec.vietnamLand },
-        'vn-highlands': { type: 'geojson', data: vec.highlands },
-        'vn-rivers': { type: 'geojson', data: vec.rivers },
-        'vn-railways': { type: 'geojson', data: vec.railways || { type: 'FeatureCollection', features: [] } },
-        'vn-places': { type: 'geojson', data: vec.places }
+        'natgeo-carto': {
+          type: 'raster',
+          tiles: [
+            'https://server.arcgisonline.com/ArcGIS/rest/services/NatGeo_World_Map/MapServer/tile/{z}/{y}/{x}'
+          ],
+          tileSize: 256,
+          maxzoom: 12
+        },
+        'vn-railways': { type: 'geojson', data: vec.railways || { type: 'FeatureCollection', features: [] } }
       },
       layers: [
-        // 1. Nền Biển Đông kiểu bản đồ chiến dịch in giấy (Image 1 & 4)
+        // 1. Nền Bản đồ Cartography in giấy thật (National Geographic World Cartography — địa hình nổi, sông, bờ biển thật)
         { id: 'bg-sea', type: 'background', paint: { 'background-color': '#C6DCEB' } },
-        // 2. Đất liền lân cận (màu giấy kem nhạt ấm)
-        { id: 'vec-neighbors-fill', type: 'fill', source: 'vn-neighbors', paint: { 'fill-color': '#EAE4D5', 'fill-opacity': 1.0 } },
-        { id: 'vec-neighbors-line', type: 'line', source: 'vn-neighbors', paint: { 'line-color': '#8C8472', 'line-width': 1.2, 'line-dasharray': [4, 3] } },
-        // 3. Lãnh thổ Việt Nam & Đảo (xanh sage dịu giống bản đồ Overlord 1944)
-        { id: 'vec-vn-fill', type: 'fill', source: 'vn-land', paint: { 'fill-color': '#D8E3C6', 'fill-opacity': 1.0 } },
-        // 4. Địa hình núi cao màu nâu-kem ấm (giống nâng độ cao trong Image 2 & 4)
         {
-          id: 'vec-highlands-fill', type: 'fill', source: 'vn-highlands',
-          paint: {
-            'fill-color': ['match', ['get', 'elev'], 'HIGH', '#C7BEA0', 'MID', '#D3CEB2', '#E2EBD1'],
-            'fill-opacity': 0.78
-          }
+          id: 'natgeo-carto-layer',
+          type: 'raster',
+          source: 'natgeo-carto',
+          paint: { 'raster-fade-duration': 150, 'raster-saturation': -0.08, 'raster-contrast': 0.06 }
         },
-        // 5. Hệ thống Sông chính mảnh, sắc nét
-        { id: 'vec-rivers-line', type: 'line', source: 'vn-rivers', paint: { 'line-color': '#6BA4CC', 'line-width': 1.5, 'line-opacity': 0.9 } },
-        // 5b. Tuyến Đường sắt Bắc - Nam nét gạch cổ điển
-        { id: 'vec-railways-line', type: 'line', source: 'vn-railways', paint: { 'line-color': '#5B21B6', 'line-width': 1.8, 'line-dasharray': [3, 2], 'line-opacity': 0.75 } },
-        // 6. Đường bờ biển & Biên giới Việt Nam nét đậm cổ điển
-        { id: 'vec-vn-outline', type: 'line', source: 'vn-land', paint: { 'line-color': '#3E4C3E', 'line-width': 1.8, 'line-opacity': 0.95 } },
-        // 7. Chấm đô thị tròn trắng viền đen (giống Dover/Calais/Laon/Metz trong Image 1)
-        {
-          id: 'vec-places-dot', type: 'circle', source: 'vn-places',
-          paint: {
-            'circle-radius': ['match', ['get', 'tier'], 1, 4.0, 2, 3.0, 2.2],
-            'circle-color': '#FFFFFF',
-            'circle-stroke-width': 1.6,
-            'circle-stroke-color': '#1E293B'
-          }
-        }
+        // 2. Tuyến Đường sắt Bắc - Nam nét gạch cổ điển
+        { id: 'vec-railways-line', type: 'line', source: 'vn-railways', paint: { 'line-color': '#5B21B6', 'line-width': 2.0, 'line-dasharray': [3, 2], 'line-opacity': 0.78 } }
       ]
     }
   });
@@ -364,7 +346,6 @@ function initMapLibreMap() {
 
     // (Đã xóa hoàn toàn các lớp tên lửa đạn đạo / đường đạn / chớp nổ real-time để bản đồ chiến sự tinh gọn)
 
-    renderVectorPlaceLabels();
     await refreshRoadsAndBridges();
     updateTacticalGrid();
     if (typeof renderConvoysOnMap === 'function') renderConvoysOnMap();

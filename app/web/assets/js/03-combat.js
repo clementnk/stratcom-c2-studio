@@ -64,33 +64,8 @@ function spawnInterceptBeam(fromLat, fromLng, toLat, toLng) {
 }
 
 function syncProjectilesGPU() {
-  if (!map || !mapLoaded) return;
-  const trailFeatures = ACTIVE_PROJECTILES.map(p => ({
-    type: 'Feature',
-    properties: { color: p.color, width: 1.5 },
-    geometry: { type: 'LineString', coordinates: [[p.startLng, p.startLat], [p.lng, p.lat]] }
-  }));
-  ACTIVE_BEAMS.forEach(b => {
-    trailFeatures.push({
-      type: 'Feature',
-      properties: { color: '#38BDF8', width: 2.2 },
-      geometry: { type: 'LineString', coordinates: [[b.fromLng, b.fromLat], [b.toLng, b.toLat]] }
-    });
-  });
-  const headFeatures = ACTIVE_PROJECTILES.map(p => ({
-    type: 'Feature',
-    properties: { color: p.color },
-    geometry: { type: 'Point', coordinates: [p.lng, p.lat] }
-  }));
-  const flashFeatures = ACTIVE_FLASHES.map(f => ({
-    type: 'Feature',
-    properties: { color: f.color, radius: f.radius },
-    geometry: { type: 'Point', coordinates: [f.lng, f.lat] }
-  }));
-
-  const sT = map.getSource('proj-trails'); if (sT) sT.setData({ type: 'FeatureCollection', features: trailFeatures });
-  const sH = map.getSource('proj-heads'); if (sH) sH.setData({ type: 'FeatureCollection', features: headFeatures });
-  const sF = map.getSource('impact-flashes'); if (sF) sF.setData({ type: 'FeatureCollection', features: flashFeatures });
+  // Đã vô hiệu hóa hiển thị đường đạn / chấm tên lửa / chớp nổ trên bản đồ chiến dịch Cartography.
+  return;
 }
 
 function launchProjectile(attacker, target, opts = {}) {
@@ -106,22 +81,9 @@ function launchProjectile(attacker, target, opts = {}) {
   const dx = (target.lng - attacker.lng) * Math.cos(attacker.lat * Math.PI / 180);
   const deg = (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360;
 
-  // Use DOM label only when total projectiles <= 30 (GPU circles handle 100s at 60 FPS)
+  // Không tạo DOM icon tên lửa đạn đạo trên bản đồ (chỉ tính toán kết quả giao tranh ngầm cho NPC)
   let marker = null;
-  const makeHtml = (rotDeg, remKm, aglStr) => `<div class="missile-wrap" style="color:${color}">
-    <svg class="missile-svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="transform:translate(-50%,-50%) rotate(${rotDeg}deg)">
-      <path d="M12 2L15 9V17L18 20V22L12 19.5L6 22V20L9 17V9L12 2Z"/>
-    </svg>
-    <div class="missile-atc">${label} ${wp.mach}${aglStr} • ${remKm.toFixed(1)}km</div>
-  </div>`;
-
-  if (ACTIVE_PROJECTILES.length < 30) {
-    const el = document.createElement('div');
-    el.innerHTML = makeHtml(deg, distKm, '');
-    marker = new maplibregl.Marker({ element: el, anchor: 'center' })
-      .setLngLat([attacker.lng, attacker.lat])
-      .addTo(map);
-  }
+  const makeHtml = () => '';
 
   const proj = {
     id: 'PRJ-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
