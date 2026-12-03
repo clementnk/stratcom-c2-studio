@@ -142,23 +142,23 @@
   <main id="view-map" class="flex-1 flex min-h-0 overflow-hidden p-2 gap-2 bg-[#08090B]">
     <!-- CỘT TRÁI: ASSETS + OBJECTIVES (TINH GỌN) -->
     <aside id="left-sidebar" class="w-60 flex flex-col gap-2 shrink-0 hidden md:flex min-h-0">
-      <!-- ASSETS (ORBAT) -->
+      <!-- LỰC LƯỢNG MẶT TRẬN -->
       <div class="tac-card flex-1 flex flex-col min-h-0 overflow-hidden">
         <div class="tac-card-head">
-          <span>ASSETS (ORBAT)</span>
+          <span>LỰC LƯỢNG MẶT TRẬN</span>
           <div class="flex items-center gap-1.5">
-            <span class="text-[#94B94F]" id="orbat-summary-cnt">0F • 0M • 0H</span>
+            <span class="text-[#94B94F]" id="orbat-summary-cnt">0T • 0DQ • 0Đ</span>
             <button class="mobile-drawer-close" onclick="closeMobileDrawers()">✕</button>
           </div>
         </div>
         <div id="orbat-tree" class="flex-1 overflow-y-auto p-1.5 space-y-1"></div>
       </div>
 
-      <!-- OBJECTIVES CHECKLIST -->
+      <!-- CHỈ SỐ NHIỆM VỤ -->
       <div class="tac-card shrink-0">
         <div class="tac-card-head">
-          <span>OBJECTIVES</span>
-          <button onclick="openObjectivesModal()" class="text-[9px] text-slate-400 hover:text-white">DETAIL</button>
+          <span>CHỈ SỐ NHIỆM VỤ</span>
+          <button onclick="openObjectivesModal()" class="text-[9px] text-slate-400 hover:text-white">CHI TIẾT</button>
         </div>
         <div id="left-objectives-box" class="p-2 space-y-1.5 mono text-[9.5px]"></div>
       </div>
@@ -172,7 +172,7 @@
           TARGET LOCK: NHẤP VÀO MỤC TIÊU ĐỐI PHƯƠNG TRÊN BẢN ĐỒ (ESC HỦY)
         </div>
 
-        <div id="map" class="map-ir-mode"></div>
+        <div id="map"></div>
 
         <!-- SRTM DEM LOS ELEVATION PROFILE HUD -->
         <div id="los-profile-panel">
@@ -189,53 +189,43 @@
         <!-- WEATHER VISUAL LAYER -->
         <div id="wx-map-overlay"></div>
 
-        <!-- MINIMAL TACTICAL HUD OVERLAY -->
+        <!-- MINIMAL WAR ROOM STAFF MAP OVERLAY -->
         <div class="hud-overlay">
-          <!-- Top-Left Map Mode, Weather & Zoom Controls HUD -->
-          <div id="map-top-hud" class="absolute top-2.5 left-12 pointer-events-auto flex flex-wrap items-center gap-1.5">
-            <button id="btn-map-style" onclick="toggleMapVisualMode()" class="px-2 py-0.5 bg-black/75 border border-white/25 hover:border-[#94B94F] text-slate-200 mono text-[9.5px] font-semibold tracking-wider rounded-[2px]">
-              IR MODE
-            </button>
-            <button id="btn-hud-wx" onclick="openWeatherModal()" class="px-2 py-0.5 bg-black/75 border border-white/20 hover:border-[#94B94F] text-[#A7D15A] mono text-[9.5px] font-semibold tracking-wider rounded-[2px]">
-              WX: CLEAR • 28°C • 12K
-            </button>
-            <div id="hud-zoom-controls" class="flex items-center bg-black/80 border border-white/20 rounded-[2px] mono text-[9.5px] overflow-hidden">
-              <button onclick="zoomMapBy(-0.9)" class="px-1.5 py-0.5 text-slate-200 hover:bg-[#94B94F]/25 hover:text-[#A7D15A] font-bold" title="Thu nhỏ (Min Z4.8)">−</button>
-              <span id="hud-zoom-val" class="px-1.5 py-0.5 text-[#A7D15A] font-bold border-x border-white/15">Z7.8</span>
-              <button onclick="zoomMapBy(0.9)" class="px-1.5 py-0.5 text-slate-200 hover:bg-[#94B94F]/25 hover:text-[#A7D15A] font-bold" title="Phóng to (Max Z11.8)">+</button>
-              <button onclick="setMapZoom(5.4)" class="px-1.5 py-0.5 text-slate-300 hover:text-white border-l border-white/15" title="Toàn Việt Nam (Z5.4)">VN</button>
-              <button onclick="setMapZoom(7.8)" class="px-1.5 py-0.5 text-slate-300 hover:text-white border-l border-white/10" title="Khu vực (Z7.8)">VÙNG</button>
-              <button onclick="setMapZoom(10.2)" class="px-1.5 py-0.5 text-slate-300 hover:text-white border-l border-white/10" title="Chiến trường (Z10.2)">MẶT TRẬN</button>
+          <!-- Top-Left Intel Wave Briefing Banner & Zoom Controls -->
+          <div id="map-top-hud" class="absolute top-2 left-12 right-2 pointer-events-auto flex flex-wrap items-center justify-between gap-1.5">
+            <div class="flex flex-wrap items-center gap-1.5 bg-[#0E1117]/92 border border-[#2F3744] rounded-[4px] px-2.5 py-1.5 shadow-lg max-w-[540px]">
+              <div class="min-w-0">
+                <div id="intel-wave-title" class="mono text-[10px] font-bold text-[#A7D15A] truncate">BẢN TIN TÌNH BÁO ĐỢT #1</div>
+                <div id="intel-wave-sub" class="text-[10px] text-slate-300 truncate">Bản đồ cập nhật hướng tiến công & chiến tuyến theo từng đợt trinh sát.</div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span id="intel-next-eta" class="mono text-[9px] text-slate-400 hidden sm:inline">Đợt sau: 02:00:00</span>
+                <button onclick="captureIntelWave(true)" class="r-chip active px-2 py-0.5">📡 CẬP NHẬT</button>
+              </div>
+            </div>
+
+            <div id="hud-zoom-controls" class="flex items-center bg-[#0E1117]/90 border border-[#2F3744] rounded-[4px] mono text-[9.5px] overflow-hidden shadow">
+              <button onclick="zoomMapBy(-0.9)" class="px-2 py-1 text-slate-200 hover:bg-[#94B94F]/25 hover:text-[#A7D15A] font-bold" title="Thu nhỏ">−</button>
+              <span id="hud-zoom-val" class="px-1.5 py-1 text-[#A7D15A] font-bold border-x border-white/15">Z7.8</span>
+              <button onclick="zoomMapBy(0.9)" class="px-2 py-1 text-slate-200 hover:bg-[#94B94F]/25 hover:text-[#A7D15A] font-bold" title="Phóng to">+</button>
+              <button onclick="setMapZoom(5.4)" class="px-1.5 py-1 text-slate-300 hover:text-white border-l border-white/15">VN</button>
+              <button onclick="setMapZoom(7.8)" class="px-1.5 py-1 text-slate-300 hover:text-white border-l border-white/10">VÙNG</button>
+              <button onclick="setMapZoom(10.2)" class="px-1.5 py-1 text-slate-300 hover:text-white border-l border-white/10">MẶT TRẬN</button>
             </div>
           </div>
 
-          <!-- Top-Right Live Clock HUD -->
-          <div id="map-hud-clock" class="absolute top-2.5 right-3 text-right mono">
-            <div id="hud-time-big" class="text-xs font-semibold text-slate-200 tracking-wider">08:00:00</div>
-            <div class="text-[8.5px] text-slate-400">UTC+7 • ATC SCOPE</div>
+          <!-- Bottom-Left Clean Staff Map Legend -->
+          <div class="absolute bottom-2 left-2.5 bg-[#0E1117]/88 border border-[#2F3744] rounded-[4px] px-2.5 py-1 mono text-[9px] text-slate-200 flex flex-wrap items-center gap-x-3 gap-y-0.5 shadow">
+            <span><strong class="text-red-400">➔</strong> Địch tiến công</span>
+            <span><strong class="text-blue-400">➔</strong> Ta phản kích</span>
+            <span><strong class="text-purple-400">┅</strong> Đường sắt</span>
+            <span><strong class="text-amber-300">🏛</strong> Kho Miền</span>
+            <span id="cursor-coords" class="text-slate-400 hidden lg:inline">16.06 N 108.25 E</span>
           </div>
 
-          <!-- Minimal Center Reticle -->
-          <div class="hud-reticle" style="width:76px;height:60px;opacity:0.45;">
-            <div class="hud-corner hud-tl"></div>
-            <div class="hud-corner hud-tr"></div>
-            <div class="hud-corner hud-bl"></div>
-            <div class="hud-corner hud-br"></div>
-            <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-3.5 h-3.5">
-              <div class="absolute top-1/2 left-0 right-0 h-[1px] bg-[#94B94F]"></div>
-              <div class="absolute left-1/2 top-0 bottom-0 w-[1px] bg-[#94B94F]"></div>
-            </div>
-          </div>
-
-          <!-- Bottom-Left Coordinates -->
-          <div class="absolute bottom-2 left-3 mono">
-            <div id="cursor-coords" class="text-[9.5px] text-slate-300 font-semibold bg-black/55 px-1.5 py-0.5 rounded-[2px]">16.0430 N   108.1990 E   | Z:9</div>
-          </div>
-
-          <!-- Bottom-Right Mode -->
-          <div class="absolute bottom-2 right-3 mono text-right">
-            <div id="hud-mode-label" class="text-[10px] font-bold text-[#94B94F] tracking-wider bg-black/55 px-1.5 py-0.5 rounded-[2px]">TRACK</div>
-          </div>
+          <!-- Hidden legacy clock/mode anchors -->
+          <span id="hud-time-big" class="hidden">08:00:00</span>
+          <span id="hud-mode-label" class="hidden">TRACK</span>
         </div>
       </div>
 
@@ -312,6 +302,12 @@
     </div>
 
     <div class="flex-1 overflow-y-auto space-y-2 pr-0.5">
+      <!-- Thanh Tự động hóa thông minh (giảm thao tác thủ công) -->
+      <div class="tac-card px-2.5 py-2 flex flex-wrap items-center justify-between gap-2">
+        <span class="mono text-[10px] font-bold text-[#A7D15A]">🤖 TRỢ LÝ TỰ ĐỘNG HÓA HẬU CẦN (BẬT ĐỂ GIẢM THAO TÁC LẶP):</span>
+        <div id="auto-assist-bar" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
       <!-- Chuỗi Nguyên liệu thô -->
       <div id="raw-materials-bar" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2"></div>
 
@@ -977,10 +973,10 @@
     </div>
   </div>
 
-  <!-- MOBILE THUMB NAVIGATION DOCK (iPhone 13 390x844 / Honor Play 360x780) -->
+  <!-- MOBILE THUMB NAVIGATION DOCK (4 nút lớn, thoáng, dễ chạm trên iPhone 13 & Honor Play) -->
   <nav id="mobile-bottom-dock">
     <button class="mob-dock-btn active" data-tab="map" onclick="openMobileDrawer('map')">
-      <span class="mob-ico">🗺</span><span>BẢN ĐỒ</span>
+      <span class="mob-ico">🗺</span><span>CHIẾN SỰ</span>
     </button>
     <button class="mob-dock-btn" data-tab="factories" onclick="openMobileDrawer('factories')">
       <span class="mob-ico">🏭</span><span>XƯỞNG</span>
@@ -990,9 +986,6 @@
     </button>
     <button class="mob-dock-btn" data-tab="personnel" onclick="openMobileDrawer('personnel')">
       <span class="mob-ico">👔</span><span>NHÂN SỰ</span>
-    </button>
-    <button class="mob-dock-btn" data-tab="orbat" onclick="openMobileDrawer('orbat')">
-      <span class="mob-ico">📋</span><span>MẶT TRẬN</span>
     </button>
   </nav>
 
@@ -1012,6 +1005,7 @@
   <script src="./assets/js/09-units-ext.js"></script>
   <script src="./assets/js/12-logistics-c2.js"></script>
   <script src="./assets/js/13-logistics-hr.js"></script>
+  <script src="./assets/js/14-intel-ops-map.js"></script>
   <script src="./assets/js/11-mobile.js"></script>
 </body>
 </html>

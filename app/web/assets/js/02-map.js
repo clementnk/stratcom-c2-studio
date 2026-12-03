@@ -105,8 +105,8 @@ function renderVectorPlaceLabels() {
     el.style.fontWeight = tier === 1 ? '700' : '600';
     el.style.fontSize = isSea ? '10px' : (tier === 1 ? '10.5px' : '9px');
     el.style.letterSpacing = isSea ? '0.12em' : '0.04em';
-    el.style.color = isSea ? 'rgba(125,211,252,0.72)' : (tier === 1 ? '#F1F5F9' : 'rgba(203,213,225,0.82)');
-    el.style.textShadow = '0 1px 3px #08090B, 0 0 6px #08090B';
+    el.style.color = isSea ? '#1E4E79' : (tier === 1 ? '#0F172A' : '#334155');
+    el.style.textShadow = '0 1px 2px rgba(255,255,255,0.9), 0 0 4px rgba(255,255,255,0.9)';
     el.textContent = name;
     const m = new maplibregl.Marker({ element: el, anchor: 'top', offset: [0, 5] })
       .setLngLat([lng, lat])
@@ -146,35 +146,35 @@ function initMapLibreMap() {
         'vn-places': { type: 'geojson', data: vec.places }
       },
       layers: [
-        // 1. Nền Biển Đông sắc nét (tông sáng dịu dễ nhìn trên điện thoại)
-        { id: 'bg-sea', type: 'background', paint: { 'background-color': '#102438' } },
-        // 2. Đất liền lân cận (Lào, Campuchia, Nam TQ, Hải Nam)
-        { id: 'vec-neighbors-fill', type: 'fill', source: 'vn-neighbors', paint: { 'fill-color': '#1A2330', 'fill-opacity': 0.95 } },
-        { id: 'vec-neighbors-line', type: 'line', source: 'vn-neighbors', paint: { 'line-color': '#2E3D52', 'line-width': 1 } },
-        // 3. Lãnh thổ Việt Nam & Đảo (Vector độ phân giải vô hạn)
-        { id: 'vec-vn-fill', type: 'fill', source: 'vn-land', paint: { 'fill-color': '#243B33', 'fill-opacity': 1.0 } },
+        // 1. Bản đồ Chiến dịch (Staff War Room Style — sáng, rõ ràng, dễ nhìn ngoài trời & điện thoại)
+        { id: 'bg-sea', type: 'background', paint: { 'background-color': '#BCD6E8' } },
+        // 2. Đất liền lân cận (tông giấy bản đồ nhạt)
+        { id: 'vec-neighbors-fill', type: 'fill', source: 'vn-neighbors', paint: { 'fill-color': '#E6E1D5', 'fill-opacity': 1.0 } },
+        { id: 'vec-neighbors-line', type: 'line', source: 'vn-neighbors', paint: { 'line-color': '#B5AFA0', 'line-width': 1 } },
+        // 3. Lãnh thổ Việt Nam & Đảo (xanh olive sáng sắc nét kiểu bản đồ quân sự)
+        { id: 'vec-vn-fill', type: 'fill', source: 'vn-land', paint: { 'fill-color': '#D6E2C5', 'fill-opacity': 1.0 } },
         // 4. Địa hình núi cao & đồng bằng vector
         {
           id: 'vec-highlands-fill', type: 'fill', source: 'vn-highlands',
           paint: {
-            'fill-color': ['match', ['get', 'elev'], 'HIGH', '#3B5741', 'MID', '#314A3B', '#2A473A'],
-            'fill-opacity': 0.65
+            'fill-color': ['match', ['get', 'elev'], 'HIGH', '#BCC9A1', 'MID', '#C9D5B2', '#DDE8CD'],
+            'fill-opacity': 0.85
           }
         },
         // 5. Hệ thống Sông chính
-        { id: 'vec-rivers-line', type: 'line', source: 'vn-rivers', paint: { 'line-color': '#2877A8', 'line-width': 1.8, 'line-opacity': 0.85 } },
+        { id: 'vec-rivers-line', type: 'line', source: 'vn-rivers', paint: { 'line-color': '#5B9BD5', 'line-width': 1.8, 'line-opacity': 0.9 } },
         // 5b. Tuyến Đường sắt Quân sự Bắc - Nam
-        { id: 'vec-railways-line', type: 'line', source: 'vn-railways', paint: { 'line-color': '#C084FC', 'line-width': 2.0, 'line-dasharray': [4, 2], 'line-opacity': 0.85 } },
-        // 6. Đường bờ biển & Biên giới Việt Nam nổi bật
-        { id: 'vec-vn-outline', type: 'line', source: 'vn-land', paint: { 'line-color': '#6EE7B7', 'line-width': 1.8, 'line-opacity': 0.85 } },
+        { id: 'vec-railways-line', type: 'line', source: 'vn-railways', paint: { 'line-color': '#6D28D9', 'line-width': 2.2, 'line-dasharray': [4, 2], 'line-opacity': 0.85 } },
+        // 6. Đường bờ biển & Biên giới Việt Nam
+        { id: 'vec-vn-outline', type: 'line', source: 'vn-land', paint: { 'line-color': '#3F5544', 'line-width': 1.8, 'line-opacity': 0.95 } },
         // 7. Chấm tọa độ Đô thị / Cảng chiến lược
         {
           id: 'vec-places-dot', type: 'circle', source: 'vn-places',
           paint: {
             'circle-radius': ['match', ['get', 'tier'], 1, 4.2, 2, 3.0, 2.2],
-            'circle-color': '#E2E8F0',
-            'circle-stroke-width': 1.2,
-            'circle-stroke-color': '#0F172A'
+            'circle-color': '#1E293B',
+            'circle-stroke-width': 1.5,
+            'circle-stroke-color': '#FFFFFF'
           }
         }
       ]
@@ -202,6 +202,9 @@ function initMapLibreMap() {
     map.addSource('impact-flashes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addSource('logistics-routes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addSource('logistics-nodes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addSource('ops-frontline', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addSource('ops-arrows-line', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addSource('ops-arrows-head', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
 
     // 0. Crisp Resolution-Independent Tactical Graticule Grid
     map.addLayer({
@@ -322,6 +325,21 @@ function initMapLibreMap() {
       }
     });
 
+    // 6c. Bản đồ Chiến dịch theo Đợt Tình báo: Chiến tuyến & Mũi tên Tấn công / Phản kích
+    map.addLayer({
+      id: 'ops-frontline-line', type: 'line', source: 'ops-frontline',
+      paint: { 'line-color': ['get', 'color'], 'line-width': 3.2, 'line-dasharray': [3, 2], 'line-opacity': 0.9 }
+    });
+    map.addLayer({
+      id: 'ops-arrows-stroke', type: 'line', source: 'ops-arrows-line',
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': ['get', 'color'], 'line-width': ['get', 'width'], 'line-opacity': 0.88 }
+    });
+    map.addLayer({
+      id: 'ops-arrows-head-fill', type: 'fill', source: 'ops-arrows-head',
+      paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.95 }
+    });
+
     // 7. SRTM Measure / LOS Line & Peak Obstruction Point
     map.addLayer({
       id: 'los-line-stroke', type: 'line', source: 'los-line',
@@ -372,11 +390,11 @@ function initMapLibreMap() {
     renderVectorPlaceLabels();
     renderStrategicBases();
     renderControlZones();
-    renderALifeZones();
     await refreshRoadsAndBridges();
-    renderAllUnitsOnMap();
     updateTacticalGrid();
     if (typeof renderConvoysOnMap === 'function') renderConvoysOnMap();
+    if (typeof captureIntelWave === 'function') captureIntelWave(false);
+    if (typeof renderAutoAssistBar === 'function') renderAutoAssistBar();
   });
 
   map.on('mousemove', (e) => {
@@ -838,6 +856,19 @@ function updateRadarAndPathsGeoJSON() {
 }
 
 function renderAllUnitsOnMap() {
+  // Chế độ Bản đồ Chiến dịch theo Đợt Tình báo: không vẽ chấm real-time/radar rối mắt,
+  // chỉ cập nhật bảng danh sách mặt trận & thông tin đơn vị (bản đồ cập nhật theo từng đợt).
+  if (typeof INTEL_MAP !== 'undefined') {
+    const fCnt = UNITS.filter(u => u.side === 'friendly' && u.hp > 0).length;
+    const mCnt = UNITS.filter(u => u.side === 'militia' && u.hp > 0).length;
+    const hCnt = UNITS.filter(u => u.side === 'hostile' && u.hp > 0).length;
+    const sumEl = document.getElementById('orbat-summary-cnt');
+    if (sumEl) sumEl.textContent = `${fCnt}T • ${mCnt}DQ • ${hCnt}Đ`;
+    renderOrbatTree();
+    renderUnitInspector();
+    renderLeftObjectives();
+    return;
+  }
   if (!map) return;
 
   const aliveIds = new Set(UNITS.filter(u => u.hp > 0).map(u => u.id));

@@ -29,6 +29,7 @@ function simLoop(now) {
       runUnitTacticalAutonomy(dtSec);
       runEnemyInfrastructureAI(dtSec);
       if (typeof runLogisticsC2Engine === 'function') runLogisticsC2Engine(dtSec);
+      if (typeof tickAutomationAssistant === 'function') tickAutomationAssistant(dtSec);
       checkALifeMilitiaMobilization();
       runBudgetAndHQAutomation(dtSec);
       evaluateCampaignObjectives();

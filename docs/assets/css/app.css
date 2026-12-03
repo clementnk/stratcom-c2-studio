@@ -810,7 +810,7 @@ button, .r-chip, .loss-cell, .ctx-item { touch-action: manipulation; }
   /* Bottom Thumb Navigation Dock (iPhone 13 Safe Area Ready) */
   #mobile-bottom-dock {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     position: fixed;
     left: 0; right: 0; bottom: 0;
     height: calc(54px + env(safe-area-inset-bottom, 0px));
