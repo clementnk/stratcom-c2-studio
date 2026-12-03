@@ -322,23 +322,32 @@ function toggleViewDropdown() {
 
 function switchView(view) {
   SIM.activeView = view;
-  document.getElementById('view-dropdown-panel').classList.remove('open');
-  ['map', 'logistics', 'personnel'].forEach(v => {
-    document.getElementById('view-' + v).classList.toggle('hidden', v !== view);
+  const ddPanel = document.getElementById('view-dropdown-panel');
+  if (ddPanel) ddPanel.classList.remove('open');
+  ['map', 'factories', 'logistics', 'personnel'].forEach(v => {
+    const el = document.getElementById('view-' + v);
+    if (el) el.classList.toggle('hidden', v !== view);
   });
   document.querySelectorAll('.nav-dd-item').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.view === view);
   });
   const labels = {
-    map: '[COP] BẢN ĐỒ 2D',
-    logistics: '[LOG] KHO HẬU CẦN',
-    personnel: '[PER] QUẢN LÝ NHÂN SỰ'
+    map: '[COP] BẢN ĐỒ & VẬN TẢI',
+    factories: '[FAC] XƯỞNG & ĐẶT MUA',
+    logistics: '[LOG] CHỈ THỊ & ĐIỀU PHỐI',
+    personnel: '[INT] MẶT TRẬN & QUÂN SỐ'
   };
-  document.getElementById('cur-view-label').textContent = labels[view] || '[COP] BẢN ĐỒ 2D';
+  const lblEl = document.getElementById('cur-view-label');
+  if (lblEl) lblEl.textContent = labels[view] || '[COP] BẢN ĐỒ & VẬN TẢI';
   if (view === 'map' && map) {
-    setTimeout(() => { map.resize(); layoutATCLabels(); }, 80);
-  } else if (view === 'logistics') {
+    setTimeout(() => { map.resize(); layoutATCLabels(); if (typeof renderConvoysOnMap === 'function') renderConvoysOnMap(); }, 80);
+  } else if (view === 'factories') {
+    if (typeof renderFactoriesView === 'function') renderFactoriesView();
     renderLogisticsTable();
+    renderShipmentList();
+  } else if (view === 'logistics') {
+    if (typeof renderDispatchView === 'function') renderDispatchView();
+    if (typeof refreshDispatchDropdowns === 'function') refreshDispatchDropdowns();
   } else if (view === 'personnel') {
     applyPersonnelFilters();
   }
@@ -452,12 +461,11 @@ document.addEventListener('click', (e) => {
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'F1') { e.preventDefault(); switchView('map'); }
-  else if (e.key === 'F2') { e.preventDefault(); switchView('logistics'); }
-  else if (e.key === 'F3') { e.preventDefault(); switchView('personnel'); }
+  else if (e.key === 'F2') { e.preventDefault(); switchView('factories'); }
+  else if (e.key === 'F3') { e.preventDefault(); switchView('logistics'); }
+  else if (e.key === 'F4') { e.preventDefault(); switchView('personnel'); }
   else if (e.key === 'Escape') {
     hideContextMenu();
-    if (SIM.targetingMode) toggleTargetMode(false);
     if (SIM.losMode) toggleLosTool();
-    if (SIM.sandboxSpawnType && typeof selectSandboxSpawn === 'function') selectSandboxSpawn(null);
   }
 });

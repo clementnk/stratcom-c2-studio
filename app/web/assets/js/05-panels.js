@@ -6,43 +6,18 @@
 function renderLeftObjectives() {
   const box = document.getElementById('left-objectives-box');
   if (!box) return;
-  if (SIM.zombieMode) {
-    const zAlive = UNITS.filter(u => u.isZombie && u.hp > 0).length;
-    const coreFriendly = UNITS.filter(u => u.side === 'friendly' && u.code !== 'SUP' && u.hp > 0).length;
-    const avgInf = SIM.zombieStats.avgInfectionPct || 0;
-    if (coreFriendly === 0 || avgInf >= 75) {
-      SIM.campaignEnded = true;
-      SIM.campaignResult = 'DEFEAT';
-      SIM.defeatReason = avgInf >= 75
-        ? `Tỷ lệ lây nhiễm Z-Virus toàn chiến trường đã vượt ngưỡng thảm họa (${avgInf.toFixed(1)}% >= 75%).`
-        : 'Toàn bộ lực lượng phòng thủ sinh học đã bị xóa sổ trước đại dịch Zombie.';
-      SIM.speed = 0; setSpeed(0); SFX.alert();
-      addC2Log(`[☣ THẤT BẠI PHÒNG THỦ SINH HỌC] ${SIM.defeatReason}`);
-      openObjectivesModal('DEFEAT');
-      return;
-    }
-    if (zAlive === 0) {
-      SIM.campaignEnded = true;
-      SIM.campaignResult = 'VICTORY';
-      SIM.defeatReason = '';
-      SIM.speed = 0; setSpeed(0); SFX.ping();
-      addC2Log(`[☣ CHIẾN THẮNG ĐẠI DỊCH] Đã thanh tẩy 100% Ổ dịch & Bầy xác sống! Tỷ lệ nhiễm được khống chế ở mức ${avgInf.toFixed(1)}%.`);
-      openObjectivesModal('VICTORY');
-      return;
-    }
-    return;
-  }
   const avgControl = Math.round(CONTROL_ZONES.reduce((a, b) => a + b.controlPct, 0) / Math.max(1, CONTROL_ZONES.length));
-  const hostilesAlive = UNITS.filter(u => u.side === 'hostile' && u.hp > 0).length;
-  const detectedCount = UNITS.filter(u => u.side === 'hostile' && u.hp > 0 && u.detected).length;
-  const civTotal = SIM.losses.civDead + SIM.losses.civInjured;
+  const openDirs = typeof LOG_C2 !== 'undefined' ? LOG_C2.directives.filter(d => d.status === 'OPEN' || d.status === 'IN_TRANSIT').length : 0;
+  const doneDirs = typeof LOG_C2 !== 'undefined' ? LOG_C2.directivesCompleted : 0;
+  const trust = typeof LOG_C2 !== 'undefined' ? LOG_C2.trustPct : 85;
+  const convs = typeof LOG_C2 !== 'undefined' ? LOG_C2.convoys.length : 0;
   const r = SIM.rules;
 
   const items = [
-    { done: detectedCount > 0 || hostilesAlive === 0, label: 'Locate & identify contacts' },
-    { done: avgControl >= r.minControlPct, label: `Hold zones (${avgControl}%/${r.minControlPct}%)` },
-    { done: r.maxCivLoss === 0 || civTotal < r.maxCivLoss, label: r.maxCivLoss === 0 ? `Civ losses (${civTotal}/∞)` : `Civ limit (${civTotal}/${r.maxCivLoss})` },
-    { done: hostilesAlive === 0, label: `Hostiles (${hostilesAlive} left)` }
+    { done: trust >= 70, label: `Tín nhiệm HQ: ${trust}% (>=70%)` },
+    { done: doneDirs > 0, label: `Chỉ thị xong: ${doneDirs} (Đang mở: ${openDirs})` },
+    { done: convs > 0, label: `Đoàn vận tải chạy: ${convs}` },
+    { done: avgControl >= r.minControlPct, label: `Mặt trận NPC: ${avgControl}%/${r.minControlPct}%` }
   ];
 
   box.innerHTML = items.map(it => `
@@ -232,25 +207,18 @@ function renderUnitInspector() {
 
     ${u.side !== 'hostile' ? `
       <div class="border border-[#23272F] bg-[#0F1216] p-2 rounded-[3px] space-y-1.5">
-        <div class="grid grid-cols-3 gap-1">
-          <button onclick="setUnitROE('${u.id}','FREE')" class="r-chip ${u.roe === 'FREE' ? 'active' : ''}">FREE</button>
-          <button onclick="setUnitROE('${u.id}','TIGHT')" class="r-chip ${u.roe === 'TIGHT' ? 'active' : ''}">TIGHT</button>
-          <button onclick="setUnitROE('${u.id}','HOLD')" class="r-chip ${u.roe === 'HOLD' ? 'active' : ''}">HOLD</button>
+        <div class="mono text-[9px] font-bold text-amber-300 uppercase">CHỈ ĐỌC (TÁC CHIẾN DO NPC TỰ QUYẾT)</div>
+        <div class="text-[10px] text-slate-400">Trạng thái: <strong class="text-slate-200">${u.status}</strong></div>
+        <div class="grid grid-cols-2 gap-1.5 pt-0.5">
+          <button onclick="quickSupplyToUnit('${u.id}','TRUCK')" class="r-chip active w-full">🚚 TIẾP VẬN XE</button>
+          <button onclick="quickSupplyToUnit('${u.id}','HELI')" class="r-chip warn w-full">🚁 MI-17 GẤP</button>
         </div>
-        <div class="grid grid-cols-2 gap-1">
-          <button onclick="setUnitEMCON('${u.id}','ACTIVE')" class="r-chip ${u.emcon === 'ACTIVE' ? 'active' : ''}">RADAR ON</button>
-          <button onclick="setUnitEMCON('${u.id}','PASSIVE')" class="r-chip ${u.emcon === 'PASSIVE' ? 'active' : ''}">SILENT</button>
-        </div>
-        <div class="grid grid-cols-3 gap-1">
-          <button onclick="toggleTargetMode()" class="r-chip warn">LOCK TGT</button>
-          <button onclick="holdUnitPosition('${u.id}')" class="r-chip danger">HOLD POS</button>
-          <button onclick="resupplyUnitNow('${u.id}')" class="r-chip">TIẾP VẬN</button>
-        </div>
+        <button onclick="switchView('logistics')" class="r-chip w-full">📋 MỞ ĐIỀU PHỐI VẬN TẢI</button>
       </div>
     ` : `
-      <button onclick="assignAttackTarget(SIM.selectedUnitId === '${u.id}' ? 'u-sam1' : SIM.selectedUnitId, '${u.id}')" class="r-chip danger w-full">
-        KHÓA & KHAI HỎA MỤC TIÊU
-      </button>
+      <div class="border border-red-500/40 bg-red-950/20 p-2 rounded-[3px] text-[10px] text-red-200/90 mono">
+        BÁO CÁO TRINH SÁT TIỀN PHƯƠNG: Mục tiêu đối phương đang do Bộ Tư lệnh NPC tự động đối phó. Hãy đảm bảo đạn dược & nhiên liệu cho tuyến đầu!
+      </div>
     `}
 
     <div class="border border-[#23272F] bg-[#0F1216] p-2 rounded-[3px] space-y-1.5 text-[10px]">
@@ -639,24 +607,29 @@ function flashLossCell(id) {
 
 function updateLossStripUI() {
   const L = SIM.losses;
-  document.getElementById('ls-civ-total').textContent = (L.civDead + L.civInjured).toLocaleString('vi-VN');
-  document.getElementById('ls-civ-sub').textContent = `(${L.civDead}/${L.civInjured})`;
-
-  document.getElementById('ls-mil-total').textContent = (L.milKia + L.milHeavy + L.milLight).toLocaleString('vi-VN');
-  document.getElementById('ls-mil-sub').textContent = `(${L.milKia}/${L.milHeavy}/${L.milLight})`;
-
-  document.getElementById('ls-veh-total').textContent = (L.vehLand + L.vehAir + L.vehSea).toLocaleString('vi-VN');
-  document.getElementById('ls-veh-sub').textContent = `(${L.vehLand}/${L.vehAir}/${L.vehSea})`;
-
-  document.getElementById('ls-enemy-total').textContent = (L.enemyKia + L.enemyWia).toLocaleString('vi-VN');
-  document.getElementById('ls-enemy-sub').textContent = `(${L.enemyKia}/${L.enemyWia}/${L.enemyVeh})`;
-
+  const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  setT('ls-civ-total', (L.civDead + L.civInjured).toLocaleString('vi-VN'));
+  setT('ls-civ-sub', `(${L.civDead}/${L.civInjured})`);
+  setT('ls-mil-total', (L.milKia + L.milHeavy + L.milLight).toLocaleString('vi-VN'));
+  setT('ls-mil-sub', `(${L.milKia}/${L.milHeavy}/${L.milLight})`);
+  setT('ls-veh-total', (L.vehLand + L.vehAir + L.vehSea).toLocaleString('vi-VN'));
+  setT('ls-veh-sub', `(${L.vehLand}/${L.vehAir}/${L.vehSea})`);
+  setT('ls-enemy-total', (L.enemyKia + L.enemyWia).toLocaleString('vi-VN'));
+  setT('ls-enemy-sub', `(${L.enemyKia}/${L.enemyWia}/${L.enemyVeh})`);
   const unclaimed = SIM.lootItems.filter(i => !i.claimed).length;
-  document.getElementById('ls-loot-total').textContent = SIM.lootItems.length.toLocaleString('vi-VN');
-  document.getElementById('ls-loot-sub').textContent = `(${unclaimed}/${SIM.lootItems.length})`;
+  setT('ls-loot-total', SIM.lootItems.length.toLocaleString('vi-VN'));
+  setT('ls-loot-sub', `(${unclaimed}/${SIM.lootItems.length})`);
+  updateBudgetUI();
+}
 
-  const budgetEl = document.getElementById('strip-budget');
-  if (budgetEl) budgetEl.textContent = SIM.budgetB.toLocaleString('vi-VN') + ' TỶ';
+function updateBudgetUI() {
+  const txt = SIM.budgetB.toLocaleString('vi-VN');
+  const b1 = document.getElementById('strip-budget');
+  const b2 = document.getElementById('log-budget-val');
+  const b3 = document.getElementById('fac-budget-val');
+  if (b1) b1.textContent = txt + ' TỶ';
+  if (b2) b2.textContent = txt;
+  if (b3) b3.textContent = txt;
 }
 
 function simulateSkirmish() {

@@ -136,6 +136,8 @@ function initMapLibreMap() {
     map.addSource('proj-trails', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addSource('proj-heads', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addSource('impact-flashes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addSource('logistics-routes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addSource('logistics-nodes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
 
     // 0. Crisp Resolution-Independent Tactical Graticule Grid
     map.addLayer({
@@ -236,6 +238,41 @@ function initMapLibreMap() {
       }
     });
 
+    // 6b. Active Logistics Supply Chain Routes & Nodes (Factories, Staging Points, Convoys)
+    map.addLayer({
+      id: 'logistics-routes-line', type: 'line', source: 'logistics-routes',
+      paint: {
+        'line-color': ['get', 'color'],
+        'line-width': 2.6,
+        'line-dasharray': [2, 2],
+        'line-opacity': 0.92
+      }
+    });
+    map.addLayer({
+      id: 'logistics-nodes-dot', type: 'circle', source: 'logistics-nodes',
+      paint: {
+        'circle-radius': ['match', ['get', 'kind'], 'convoy', 6.5, 'staging', 7.5, 6.5],
+        'circle-color': ['get', 'color'],
+        'circle-stroke-width': 2,
+        'circle-stroke-color': '#08090B'
+      }
+    });
+    map.addLayer({
+      id: 'logistics-nodes-label', type: 'symbol', source: 'logistics-nodes',
+      layout: {
+        'text-field': ['get', 'label'],
+        'text-size': 10.5,
+        'text-offset': [0, 1.35],
+        'text-anchor': 'top',
+        'text-allow-overlap': true
+      },
+      paint: {
+        'text-color': '#F8FAFC',
+        'text-halo-color': '#08090B',
+        'text-halo-width': 1.5
+      }
+    });
+
     // 7. SRTM Measure / LOS Line & Peak Obstruction Point
     map.addLayer({
       id: 'los-line-stroke', type: 'line', source: 'los-line',
@@ -289,6 +326,7 @@ function initMapLibreMap() {
     await refreshRoadsAndBridges();
     renderAllUnitsOnMap();
     updateTacticalGrid();
+    if (typeof renderConvoysOnMap === 'function') renderConvoysOnMap();
   });
 
   map.on('mousemove', (e) => {
@@ -334,7 +372,7 @@ function initMapLibreMap() {
 
   map.on('contextmenu', (e) => {
     e.preventDefault();
-    openMapContextMenu(e.originalEvent.clientX, e.originalEvent.clientY, { lat: e.lngLat.lat, lng: e.lngLat.lng }, null, null);
+    showToast('Tác chiến & điều động quân do Bộ Tư lệnh NPC tự quyết định. Hãy dùng [FAC] Xưởng & [LOG] Vận tải!');
   });
 }
 

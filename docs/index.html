@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-title" content="STRATCOM C2" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/icon-180.png" />
-  <title>STRATCOM C2 STUDIO v9.7 — Offline Desktop (MapLibre GL + PMTiles + SRTM DEM + OSM + SQLite)</title>
+  <title>STRATCOM LOGISTICS C2 v10.0 — Tổng cục Hậu cần & Công nghiệp Quốc phòng</title>
 
   <!-- 100% Offline Local Assets (Zero Internet Required) -->
   <!-- Precompiled Tailwind v3.4.17 (rebuild: scripts/build_css.sh) -->
@@ -29,65 +29,67 @@
     <div class="flex items-center gap-2 min-w-0">
       <div class="flex items-center gap-2 pr-2 border-r border-[#23272F] shrink-0">
         <span class="font-bold tracking-tight text-sm text-white">STRATCOM</span>
-        <span class="mono text-[9px] text-[#94B94F] hidden sm:inline">v9.7 • OFFLINE EXE</span>
+        <span class="mono text-[9px] text-[#94B94F] hidden sm:inline">v10.0 • LOGISTICS C2</span>
       </div>
 
       <!-- DROPDOWN CHỌN PHÂN HỆ -->
       <div class="nav-dropdown min-w-0" id="view-dropdown">
         <button onclick="toggleViewDropdown()" class="h-7 px-2.5 bg-[#15181E] hover:bg-[#1D2129] border border-[#2F3540] text-slate-200 mono text-[10px] font-semibold flex items-center gap-1.5 rounded-[3px] max-w-[230px]">
           <span class="w-1.5 h-1.5 rounded-full bg-[#94B94F] shrink-0"></span>
-          <span id="cur-view-label" class="truncate">[COP] BẢN ĐỒ 2D</span>
+          <span id="cur-view-label" class="truncate">[COP] BẢN ĐỒ & VẬN TẢI</span>
           <span class="text-[9px] text-slate-500 shrink-0">▼</span>
         </button>
         <div id="view-dropdown-panel" class="nav-dropdown-panel">
           <div class="px-3 py-1.5 bg-[#0E1013] border-b border-[#23272F] mono text-[9.5px] font-bold uppercase tracking-wider text-slate-500">
-            Chọn Phân hệ Sở chỉ huy
+            Phân hệ Tổng cục Hậu cần
           </div>
           <button class="nav-dd-item active" data-view="map" onclick="switchView('map')">
             <div>
-              <div class="font-bold text-[11px] mono text-slate-100">[COP] Bản đồ 2D</div>
-              <div class="text-[10px] text-slate-500">IR/Topo HUD, CO2, CMO, Radar & Khóa mục tiêu</div>
+              <div class="font-bold text-[11px] mono text-slate-100">[COP] Bản đồ & Tuyến Vận tải</div>
+              <div class="text-[10px] text-slate-500">Theo dõi mặt trận NPC, Xưởng, Điểm Tập Kết & Đoàn xe</div>
             </div>
             <span class="mono text-[10px] text-slate-500">F1</span>
           </button>
-          <button class="nav-dd-item" data-view="logistics" onclick="switchView('logistics')">
+          <button class="nav-dd-item" data-view="factories" onclick="switchView('factories')">
             <div>
-              <div class="font-bold text-[11px] mono text-slate-100">[LOG] Kho hậu cần</div>
-              <div class="text-[10px] text-slate-500">Tồn kho, đặt nhập ETA & Ngân sách Quốc phòng</div>
+              <div class="font-bold text-[11px] mono text-slate-100">[FAC] Xưởng Sản xuất & Đặt mua</div>
+              <div class="text-[10px] text-slate-500">Vận hành 6 nhà máy Quốc phòng, Tồn kho & Nhập khẩu ETA</div>
             </div>
             <span class="mono text-[10px] text-slate-500">F2</span>
           </button>
-          <button class="nav-dd-item" data-view="personnel" onclick="switchView('personnel')">
+          <button class="nav-dd-item" data-view="logistics" onclick="switchView('logistics')">
             <div>
-              <div class="font-bold text-[11px] mono text-slate-100">[PER] Quản lý nhân sự</div>
-              <div class="text-[10px] text-slate-500">Cuộn ảo 28.000 chiến sĩ & Phiếu Báo cáo Quân y</div>
+              <div class="font-bold text-[11px] mono text-slate-100">[LOG] Chỉ thị & Điều phối Vận tải</div>
+              <div class="text-[10px] text-slate-500">Nhận Chỉ thị từ HQ, lập chuyến xe/trực thăng & Điểm Tập Kết</div>
             </div>
             <span class="mono text-[10px] text-slate-500">F3</span>
+          </button>
+          <button class="nav-dd-item" data-view="personnel" onclick="switchView('personnel')">
+            <div>
+              <div class="font-bold text-[11px] mono text-slate-100">[INT] Tình hình Mặt trận & Quân số</div>
+              <div class="text-[10px] text-slate-500">Báo cáo quân số tiền phương, thương vong & quân dự bị</div>
+            </div>
+            <span class="mono text-[10px] text-slate-500">F4</span>
           </button>
         </div>
       </div>
 
       <!-- Concise Mission Name -->
-      <div class="hidden xl:flex items-center h-7 px-2 bg-[#13161B] border border-[#23272F] rounded-[3px] gap-1.5 mono text-[9.5px] max-w-[240px]">
+      <div class="hidden xl:flex items-center h-7 px-2 bg-[#13161B] border border-[#23272F] rounded-[3px] gap-1.5 mono text-[9.5px] max-w-[260px]">
         <span class="w-1.5 h-1.5 rounded-full bg-[#94B94F] shrink-0"></span>
-        <span class="text-slate-300 font-semibold truncate" id="strip-scen-name">BẢN ĐỒ TRỐNG — CHỌN KỊCH BẢN HOẶC SANDBOX</span>
+        <span class="text-slate-300 font-semibold truncate" id="strip-scen-name">CHIẾN DỊCH HẬU CẦN MIỀN TRUNG — ĐÀ NẴNG</span>
       </div>
     </div>
 
     <!-- Right Strategic Actions + Clock/Speed -->
     <div class="flex items-center gap-1.5 shrink-0">
       <div id="desktop-header-actions" class="flex items-center gap-1">
+        <button onclick="switchView('factories')" class="r-chip active" title="Vận hành Xưởng Sản xuất & Đặt mua">🏭 XƯỞNG</button>
+        <button onclick="switchView('logistics')" class="r-chip warn" title="Xem Chỉ thị từ Bộ Tư lệnh & Điều phối đoàn vận tải">🚚 CHỈ THỊ [<span id="dir-badge-cnt">2</span>]</button>
         <button onclick="openScenarioModal()" class="r-chip">SCEN</button>
-        <button onclick="toggleSandboxMode()" id="btn-sandbox-mode" class="r-chip" style="border-color:rgba(56,189,248,0.6);color:#7DD3FC;" title="Chế độ Sandbox: Tự do đặt và điều khiển 2 phe Xanh & Đỏ">🎮 SANDBOX</button>
-        <button onclick="openZombieModal()" id="btn-zombie-mode" class="r-chip bio" title="Chế độ Đại dịch Zombie / Sinh học">☣ ZOMBIE</button>
-        <button onclick="openHQCommanderModal()" id="btn-hq-cmd" class="r-chip active" title="Năng lực Tư lệnh HQ & Lập phương án tác chiến tự động">TƯ LỆNH</button>
-        <button onclick="openPromotionModal()" id="btn-promo-council" class="r-chip warn" title="Hội đồng Thăng Quân hàm & Thẩm định thực lực">QUÂN HÀM [<span id="promo-badge-cnt">0</span>]</button>
-        <button onclick="openForgenModal()" class="r-chip">FORGEN</button>
-        <button onclick="openHQReqModal()" id="btn-hq-req" class="r-chip warn">HQ [<span id="hq-req-count">1</span>]</button>
         <button onclick="openObjectivesModal()" class="r-chip">OBJ</button>
         <button onclick="openSaveModal()" class="r-chip">SAVE</button>
-        <button onclick="toggleAudioMute()" id="btn-sfx-toggle" class="r-chip active" title="Bật/Tắt tín hiệu âm thanh Radar">SFX ON</button>
-        <button onclick="openExportModal()" class="r-chip active">JSON</button>
+        <button onclick="toggleAudioMute()" id="btn-sfx-toggle" class="r-chip active" title="Bật/Tắt âm thanh">SFX ON</button>
       </div>
 
       <div class="h-7 px-2 bg-[#0A0C0F] border border-[#252A33] mono text-[10px] font-semibold text-[#A7D15A] flex items-center rounded-[3px]" id="sim-clock">01/12/2026 08:00:00</div>
@@ -101,39 +103,31 @@
     </div>
   </header>
 
-  <!-- ==================== 2. COMPACT LOSS & BUDGET STRIP ==================== -->
+  <!-- ==================== 2. COMPACT LOGISTICS & FRONTLINE STATUS STRIP ==================== -->
   <div class="loss-strip shrink-0">
-    <div id="loss-cell-civ" class="loss-cell" onclick="openCivLossModal()" title="Xem báo cáo thiệt hại dân sự">
-      <span class="mono text-[9px] uppercase text-slate-500 font-bold">DÂN SỰ</span>
-      <span class="mono text-[11px] font-bold text-[#D4A74A]" id="ls-civ-total">0</span>
-      <span class="mono text-[9px] text-slate-500 hidden lg:inline" id="ls-civ-sub">(0/0)</span>
+    <div class="loss-cell" onclick="switchView('logistics')" title="Tín nhiệm của Bộ Tư lệnh Tiền phương với Tổng cục Hậu cần">
+      <span class="mono text-[9px] uppercase text-slate-500 font-bold">TÍN NHIỆM HQ</span>
+      <span class="mono text-[11px] font-bold text-[#A7D15A]" id="ls-trust-val">85%</span>
     </div>
-    <div id="loss-cell-mil" class="loss-cell" onclick="jumpToCasualtiesSheet()" title="Mở danh sách thương vong quân nhân">
-      <span class="mono text-[9px] uppercase text-slate-500 font-bold">BINH SĨ</span>
+    <div class="loss-cell" onclick="switchView('logistics')" title="Chỉ thị tiếp vận đang chờ xử lý">
+      <span class="mono text-[9px] uppercase text-slate-500 font-bold">CHỈ THỊ</span>
+      <span class="mono text-[11px] font-bold text-amber-300" id="ls-dir-val">2</span>
+    </div>
+    <div class="loss-cell" onclick="switchView('logistics')" title="Đoàn vận tải đang di chuyển">
+      <span class="mono text-[9px] uppercase text-slate-500 font-bold">ĐOÀN XE</span>
+      <span class="mono text-[11px] font-bold text-sky-300" id="ls-conv-val">0</span>
+    </div>
+    <div id="loss-cell-mil" class="loss-cell" onclick="jumpToCasualtiesSheet()" title="Báo cáo thương vong tiền phương">
+      <span class="mono text-[9px] uppercase text-slate-500 font-bold">THƯƠNG VONG</span>
       <span class="mono text-[11px] font-bold text-[#EF4444]" id="ls-mil-total">0</span>
       <span class="mono text-[9px] text-slate-500 hidden lg:inline" id="ls-mil-sub">(0/0/0)</span>
     </div>
-    <div id="loss-cell-veh" class="loss-cell" onclick="openVehLossModal()" title="Xem sổ phương tiện tổn thất">
-      <span class="mono text-[9px] uppercase text-slate-500 font-bold">KHÍ TÀI</span>
-      <span class="mono text-[11px] font-bold text-orange-400" id="ls-veh-total">0</span>
-      <span class="mono text-[9px] text-slate-500 hidden lg:inline" id="ls-veh-sub">(0/0/0)</span>
-    </div>
-    <div id="loss-cell-enemy" class="loss-cell" onclick="openEnemyBdaModal()" title="Xem BDA đối phương">
+    <div id="loss-cell-enemy" class="loss-cell" onclick="openEnemyBdaModal()" title="Tổn thất đối phương (BDA)">
       <span class="mono text-[9px] uppercase text-slate-500 font-bold">ĐỊCH BDA</span>
       <span class="mono text-[11px] font-bold text-[#94B94F]" id="ls-enemy-total">0</span>
       <span class="mono text-[9px] text-slate-500 hidden lg:inline" id="ls-enemy-sub">(0/0/0)</span>
     </div>
-    <div id="loss-cell-loot" class="loss-cell" onclick="openLootModal()" title="Kho chiến lợi phẩm thu giữ">
-      <span class="mono text-[9px] uppercase text-slate-500 font-bold">LOOT</span>
-      <span class="mono text-[11px] font-bold text-teal-400" id="ls-loot-total">0</span>
-      <span class="mono text-[9px] text-slate-500 hidden lg:inline" id="ls-loot-sub">(0/0)</span>
-    </div>
-    <div id="loss-cell-bio" class="loss-cell hidden" onclick="openZombieModal()" title="Trạng thái Đại dịch Zombie & Tỷ lệ Lây nhiễm">
-      <span class="mono text-[9px] uppercase text-purple-400 font-bold">☣ ZOMBIE</span>
-      <span class="mono text-[11px] font-bold text-[#C084FC]" id="ls-bio-inf">0%</span>
-      <span class="mono text-[9px] text-purple-300/80 hidden lg:inline" id="ls-bio-sub">(0 Ổ • 0 Bầy)</span>
-    </div>
-    <div id="loss-cell-wx" class="loss-cell"  onclick="openWeatherModal()" title="Mở Trung tâm Khí tượng & Cảnh báo Thiên tai">
+    <div id="loss-cell-wx" class="loss-cell" onclick="openWeatherModal()" title="Trung tâm Khí tượng & Ảnh hưởng tuyến vận tải">
       <span class="mono text-[9px] uppercase text-slate-500 font-bold">KHÍ TƯỢNG</span>
       <span class="mono text-[10.5px] font-bold text-[#A7D15A]" id="ls-wx-label">QUANG ĐÃNG</span>
       <span class="mono text-[9px] text-slate-500 hidden xl:inline" id="ls-wx-sub">(28°C • 12K)</span>
@@ -175,26 +169,6 @@
       <div class="tac-card flex-1 relative overflow-hidden min-h-0">
         <div id="map-mode-banner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-[1500] bg-[#2A0E0E]/95 text-red-200 border border-red-500/80 px-3 py-1 text-[10px] font-bold mono shadow-lg">
           TARGET LOCK: NHẤP VÀO MỤC TIÊU ĐỐI PHƯƠNG TRÊN BẢN ĐỒ (ESC HỦY)
-        </div>
-
-        <!-- SANDBOX 2-SIDE SPAWN & CONTROL TOOLBAR -->
-        <div id="sandbox-toolbar" class="hidden absolute top-11 left-1/2 -translate-x-1/2 z-[1550] bg-[#0B0E14]/95 border border-sky-500/60 rounded-[4px] px-2.5 py-1.5 shadow-xl flex flex-wrap items-center gap-1.5 max-w-[94%]">
-          <span class="mono text-[9.5px] font-bold text-sky-300 pr-1 border-r border-[#23272F]">🎮 SANDBOX</span>
-          <button id="sb-side-friendly" onclick="setSandboxSide('friendly')" class="r-chip active px-2">PHE XANH</button>
-          <button id="sb-side-hostile" onclick="setSandboxSide('hostile')" class="r-chip px-2">PHE ĐỎ</button>
-          <span class="w-[1px] h-4 bg-[#23272F] mx-0.5"></span>
-          <button class="r-chip sb-spawn-btn px-1.5" data-code="HQ"  onclick="selectSandboxSpawn('HQ')">+HQ</button>
-          <button class="r-chip sb-spawn-btn px-1.5" data-code="INF" onclick="selectSandboxSpawn('INF')">+INF</button>
-          <button class="r-chip sb-spawn-btn px-1.5" data-code="ARM" onclick="selectSandboxSpawn('ARM')">+ARM</button>
-          <button class="r-chip sb-spawn-btn px-1.5" data-code="ART" onclick="selectSandboxSpawn('ART')">+ART</button>
-          <button class="r-chip sb-spawn-btn px-1.5" data-code="SAM" onclick="selectSandboxSpawn('SAM')">+SAM</button>
-          <button class="r-chip sb-spawn-btn px-1.5" data-code="AIR" onclick="selectSandboxSpawn('AIR')">+AIR</button>
-          <button class="r-chip sb-spawn-btn px-1.5" data-code="SEA" onclick="selectSandboxSpawn('SEA')">+SEA</button>
-          <button class="r-chip sb-spawn-btn px-1.5" data-code="SUB" onclick="selectSandboxSpawn('SUB')">+SUB</button>
-          <button class="r-chip sb-spawn-btn px-1.5" data-code="SUP" onclick="selectSandboxSpawn('SUP')">+LOG</button>
-          <span class="w-[1px] h-4 bg-[#23272F] mx-0.5"></span>
-          <button onclick="selectSandboxSpawn(null)" class="r-chip warn px-1.5">HỦY ĐẶT</button>
-          <button onclick="clearSandboxMap()" class="r-chip danger px-1.5">XÓA BẢN ĐỒ</button>
         </div>
 
         <div id="map" class="map-ir-mode"></div>
@@ -242,9 +216,6 @@
             <div class="text-[8.5px] text-slate-400">UTC+7 • ATC SCOPE</div>
           </div>
 
-          <!-- Mobile One-Tap Move Button (replaces desktop right-click on touch screens) -->
-          <button id="mobile-tap-move-btn" onclick="toggleMobileMoveMode()">📍 DI CHUYỂN</button>
-
           <!-- Minimal Center Reticle -->
           <div class="hud-reticle" style="width:76px;height:60px;opacity:0.45;">
             <div class="hud-corner hud-tl"></div>
@@ -273,9 +244,9 @@
       <div id="bottom-control-deck" class="tac-card h-28 flex shrink-0 overflow-hidden">
         <!-- ACTIONS COLUMN -->
         <div class="w-40 border-r border-[#23272F] p-2 flex flex-col justify-center gap-1.5 shrink-0">
-          <button id="btn-target-mode" onclick="toggleTargetMode()" class="r-chip active w-full">LOCK TARGET</button>
-          <button id="btn-los-tool" onclick="toggleLosTool()" class="r-chip w-full">MEASURE / LOS</button>
-          <button onclick="simulateSkirmish()" class="r-chip danger w-full">SKIRMISH</button>
+          <button onclick="switchView('factories')" class="r-chip active w-full">🏭 XƯỞNG & ĐẶT MUA</button>
+          <button onclick="switchView('logistics')" class="r-chip warn w-full">🚚 ĐIỀU PHỐI VẬN TẢI</button>
+          <button id="btn-los-tool" onclick="toggleLosTool()" class="r-chip w-full">📏 ĐO KHOẢNG CÁCH</button>
         </div>
 
         <!-- LAYERS & THEATER COLUMN -->
@@ -321,54 +292,133 @@
     </aside>
   </main>
 
-  <!-- ==================== 4. VIEW 2: [LOG] KHO VŨ TRANG & NGÂN SÁCH ==================== -->
-  <section id="view-logistics" class="hidden flex-1 flex flex-col min-h-0 overflow-hidden bg-[#08090B] p-2 gap-2">
+  <!-- ==================== 4A. VIEW 2: [FAC] XƯỞNG SẢN XUẤT & ĐẶT MUA QUỐC PHÒNG ==================== -->
+  <section id="view-factories" class="hidden flex-1 flex flex-col min-h-0 overflow-hidden bg-[#08090B] p-2 gap-2">
     <div class="tac-card px-3 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
       <div>
-        <div class="mono text-xs font-bold uppercase tracking-wider text-slate-100">[LOG] Tổng kho Vũ trang, Khí tài Chiến lược & Ngân sách Quốc phòng</div>
-        <div class="text-[10.5px] text-slate-400">Quản lý tồn kho thực tế, lập lệnh đặt nhập (trừ Ngân sách, đếm ngược ETA 1:1) và tự động chi viện cho HQ.</div>
+        <div class="mono text-xs font-bold uppercase tracking-wider text-slate-100">[FAC] Xưởng Sản xuất Công nghiệp Quốc phòng & Đặt mua Nhập khẩu</div>
+        <div class="text-[10.5px] text-slate-400">Vận hành 6 nhà máy (Z111, Z113, Z131, X55, Dung Quất, Quân y), đặt mua khí tài ETA và động viên quân dự bị.</div>
       </div>
-      <div class="flex items-center gap-2">
-        <div class="px-2.5 py-1 bg-[#94B94F]/15 border border-[#94B94F]/50 text-[#A7D15A] mono text-[11px] font-bold rounded-[3px]">
-          NGÂN SÁCH: <span id="log-budget-val">12.500</span> TỶ VNĐ
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="px-2.5 py-1 bg-teal-500/15 border border-teal-500/50 text-teal-300 mono text-[10.5px] font-bold rounded-[3px]">
+          DỰ BỊ: <span id="fac-reservist-cnt">1.200</span> QUÂN
         </div>
-        <select id="log-cat-filter" class="office-select" onchange="renderLogisticsTable()">
-          <option value="ALL">Tất cả nhóm khí tài</option>
-          <option value="Bộ binh">Vũ khí Bộ binh</option>
-          <option value="Thiết giáp">Tăng Thiết giáp</option>
-          <option value="Pháo & PK">Pháo binh & Phòng không</option>
-          <option value="Không quân">Không quân & Tên lửa</option>
-          <option value="Hải quân">Hải quân & Tàu ngầm</option>
-          <option value="Hậu cần & Quân y">Hậu cần & Vật tư Quân y</option>
-        </select>
+        <button onclick="draftReservistsBatch()" class="r-chip active">+350 QUÂN DỰ BỊ (-35T)</button>
+        <div class="px-2.5 py-1 bg-[#94B94F]/15 border border-[#94B94F]/50 text-[#A7D15A] mono text-[11px] font-bold rounded-[3px]">
+          NGÂN SÁCH: <span id="fac-budget-val">12.500</span> TỶ VNĐ
+        </div>
       </div>
     </div>
 
-    <div class="flex-1 flex min-h-0 overflow-hidden gap-2">
-      <div class="tac-card flex-1 flex flex-col min-w-0 overflow-hidden">
-        <div class="tac-card-head">Danh mục Tồn kho & Định mức Xuất chiến đấu</div>
-        <div class="flex-1 overflow-auto">
-          <table class="w-full text-left border-collapse">
-            <thead class="bg-[#171A20] sticky top-0 mono text-[10px] uppercase text-slate-400 border-b border-[#23272F]">
-              <tr>
-                <th class="p-2 border-r border-[#23272F]">Mã</th>
-                <th class="p-2 border-r border-[#23272F]">Chủng loại Khí tài / Vật tư</th>
-                <th class="p-2 border-r border-[#23272F]">Phân nhóm</th>
-                <th class="p-2 border-r border-[#23272F] text-right">Tồn kho</th>
-                <th class="p-2 border-r border-[#23272F] text-right">Đang nhập</th>
-                <th class="p-2 border-r border-[#23272F] text-right">Đơn giá (Tỷ)</th>
-                <th class="p-2 text-center">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody id="logistics-tbody" class="divide-y divide-[#1C2027] text-[11px]"></tbody>
-          </table>
+    <div class="flex-1 overflow-y-auto space-y-2 pr-0.5">
+      <!-- 6 Xưởng Sản xuất -->
+      <div id="factories-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2"></div>
+
+      <!-- Kho Tổng & Đặt mua Nhập khẩu -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-2">
+        <div class="tac-card lg:col-span-2 flex flex-col overflow-hidden">
+          <div class="tac-card-head">
+            <span>TỒN KHO TỔNG & ĐẶT MUA NHẬP KHẨU (NGÂN SÁCH: <span id="log-budget-val">12.500</span> TỶ)</span>
+            <select id="log-cat-filter" class="office-select" onchange="renderLogisticsTable()">
+              <option value="ALL">Tất cả nhóm khí tài</option>
+              <option value="Bộ binh">Vũ khí Bộ binh</option>
+              <option value="Thiết giáp">Tăng Thiết giáp</option>
+              <option value="Pháo & PK">Pháo binh & Phòng không</option>
+              <option value="Không quân">Không quân & Tên lửa</option>
+              <option value="Hải quân">Hải quân & Tàu ngầm</option>
+              <option value="Hậu cần & Quân y">Hậu cần & Vật tư Quân y</option>
+            </select>
+          </div>
+          <div class="overflow-x-auto max-h-80 overflow-y-auto">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-[#171A20] sticky top-0 mono text-[10px] uppercase text-slate-400 border-b border-[#23272F]">
+                <tr>
+                  <th class="p-2 border-r border-[#23272F]">Mã</th>
+                  <th class="p-2 border-r border-[#23272F]">Chủng loại Khí tài / Vật tư</th>
+                  <th class="p-2 border-r border-[#23272F]">Nhóm</th>
+                  <th class="p-2 border-r border-[#23272F] text-right">Tồn kho</th>
+                  <th class="p-2 border-r border-[#23272F] text-right">Đang nhập</th>
+                  <th class="p-2 border-r border-[#23272F] text-right">Giá (Tỷ)</th>
+                  <th class="p-2 text-center">Đặt mua</th>
+                </tr>
+              </thead>
+              <tbody id="logistics-tbody" class="divide-y divide-[#1C2027] text-[11px]"></tbody>
+            </table>
+          </div>
         </div>
+
+        <aside class="tac-card flex flex-col overflow-hidden">
+          <div class="tac-card-head">LỊCH TRÌNH NHẬP KHO (ETA)</div>
+          <div id="shipment-list" class="flex-1 overflow-y-auto p-2.5 space-y-2 max-h-80"></div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 4B. VIEW 3: [LOG] CHỈ THỊ HQ & ĐIỀU PHỐI DÂY CHUYỀN VẬN TẢI ==================== -->
+  <section id="view-logistics" class="hidden flex-1 flex flex-col min-h-0 overflow-hidden bg-[#08090B] p-2 gap-2">
+    <div class="tac-card px-3 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <div>
+        <div class="mono text-xs font-bold uppercase tracking-wider text-slate-100">[LOG] Chỉ thị từ Bộ Tư lệnh Tiền phương & Điều phối Vận tải 3 Cấp</div>
+        <div class="text-[10.5px] text-slate-400">Tổng kho Trung ương → Điểm Tập Kết Tiền Phương → Đơn vị Chiến đấu (Đường bộ OSM, Trực thăng Mi-17, Tàu vận tải).</div>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button onclick="switchView('factories')" class="r-chip active">🏭 MỞ XƯỞNG SX</button>
+        <button onclick="switchView('map')" class="r-chip">🗺 XEM BẢN ĐỒ</button>
+      </div>
+    </div>
+
+    <div class="flex-1 grid grid-cols-1 lg:grid-cols-3 gap-2 min-h-0 overflow-y-auto lg:overflow-hidden">
+      <!-- CỘT 1: CHỈ THỊ TỪ BỘ TƯ LỆNH -->
+      <div class="tac-card flex flex-col min-h-0 overflow-hidden">
+        <div class="tac-card-head">
+          <span>📨 CHỈ THỊ TỪ BỘ TƯ LỆNH (NPC HQ)</span>
+          <span class="text-amber-300">ƯU TIÊN</span>
+        </div>
+        <div id="directives-list" class="flex-1 overflow-y-auto p-2.5 space-y-2"></div>
       </div>
 
-      <aside class="tac-card w-80 flex flex-col shrink-0 overflow-hidden">
-        <div class="tac-card-head">Lịch trình Nhập kho (ETA)</div>
-        <div id="shipment-list" class="flex-1 overflow-y-auto p-2.5 space-y-2"></div>
-      </aside>
+      <!-- CỘT 2: LẬP CHUYẾN VẬN TẢI & ĐOÀN XE ĐANG CHẠY -->
+      <div class="tac-card flex flex-col min-h-0 overflow-hidden">
+        <div class="tac-card-head">🚚 LẬP CHUYẾN VẬN TẢI TỪ TỔNG KHO</div>
+        <div class="p-2.5 space-y-2 border-b border-[#23272F] bg-[#101318]">
+          <div>
+            <label class="mono text-[9.5px] text-slate-400 block mb-1">ĐIỂM ĐẾN (TẬP KẾT / ĐƠN VỊ TIỀN PHƯƠNG)</label>
+            <select id="disp-target-select" class="office-select w-full"></select>
+          </div>
+          <div>
+            <label class="mono text-[9.5px] text-slate-400 block mb-1">HÀNG HÓA TỪ TỔNG KHO</label>
+            <select id="disp-cargo-select" class="office-select w-full"></select>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <div>
+              <label class="mono text-[9.5px] text-slate-400 block mb-1">SỐ LƯỢNG</label>
+              <input id="disp-qty-input" type="number" min="1" max="55" value="8" class="office-input w-full" />
+            </div>
+            <div>
+              <label class="mono text-[9.5px] text-slate-400 block mb-1">QUÂN BỔ SUNG</label>
+              <input id="disp-troops-input" type="number" min="0" max="300" step="20" value="0" class="office-input w-full" />
+            </div>
+            <div>
+              <label class="mono text-[9.5px] text-slate-400 block mb-1">PHƯƠNG TIỆN</label>
+              <select id="disp-mode-select" class="office-select w-full">
+                <option value="TRUCK">🚚 Xe tải (OSM)</option>
+                <option value="HELI">🚁 Mi-17 (Gấp)</option>
+                <option value="SHIP">🚢 Tàu biển</option>
+              </select>
+            </div>
+          </div>
+          <button onclick="submitCustomConvoyForm()" class="r-chip active w-full py-1.5">🚀 XUẤT PHÁT ĐOÀN VẬN TẢI</button>
+        </div>
+        <div class="tac-card-head">ĐOÀN VẬN TẢI ĐANG HÀNH QUÂN</div>
+        <div id="active-convoys-list" class="flex-1 overflow-y-auto p-2.5 space-y-1.5"></div>
+      </div>
+
+      <!-- CỘT 3: TỒN KHO ĐIỂM TẬP KẾT TIỀN PHƯƠNG -->
+      <div class="tac-card flex flex-col min-h-0 overflow-hidden">
+        <div class="tac-card-head">⛺ ĐIỂM TẬP KẾT TIỀN PHƯƠNG (TỰ CẤP ĐẠN/DẦU)</div>
+        <div id="staging-points-list" class="flex-1 overflow-y-auto p-2.5 space-y-2"></div>
+      </div>
     </div>
   </section>
 
@@ -860,12 +910,10 @@
       <button onclick="closeMobileDrawers(); openScenarioModal()" class="r-chip active">⚔ KỊCH BẢN (SCEN)</button>
       <button onclick="closeMobileDrawers(); toggleSandboxMode()" class="r-chip" style="border-color:#38BDF8;color:#7DD3FC;">🎮 SANDBOX (2 PHE)</button>
       <button onclick="closeMobileDrawers(); openZombieModal()" class="r-chip bio">☣ ĐẠI DỊCH ZOMBIE</button>
-      <button onclick="closeMobileDrawers(); openHQCommanderModal()" class="r-chip active">★ TƯ LỆNH HQ-AI</button>
-      <button onclick="closeMobileDrawers(); openPromotionModal()" class="r-chip warn">🎖 QUÂN HÀM</button>
-      <button onclick="closeMobileDrawers(); openForgenModal()" class="r-chip">+ FORGEN ĐƠN VỊ</button>
-      <button onclick="closeMobileDrawers(); openHQReqModal()" class="r-chip warn">📨 CÔNG ĐIỆN HQ</button>
+      <button onclick="closeMobileDrawers(); openScenarioModal()" class="r-chip">⚔ ĐỔI KỊCH BẢN (SCEN)</button>
+      <button onclick="closeMobileDrawers(); switchView('personnel')" class="r-chip">📊 QUÂN SỐ TIỀN PHƯƠNG</button>
       <button onclick="closeMobileDrawers(); openObjectivesModal()" class="r-chip">🎯 MỤC TIÊU (OBJ)</button>
-      <button onclick="closeMobileDrawers(); openSaveModal()" class="r-chip">💾 LƯU / TẢI SQLITE</button>
+      <button onclick="closeMobileDrawers(); openSaveModal()" class="r-chip active">💾 LƯU / NẠP JSON</button>
       <button onclick="toggleAudioMute()" class="r-chip">🔊 BẬT/TẮT ÂM THANH</button>
     </div>
   </div>
@@ -876,16 +924,16 @@
       <span class="mob-ico">🗺</span><span>BẢN ĐỒ</span>
     </button>
     <button class="mob-dock-btn" data-tab="orbat" onclick="openMobileDrawer('orbat')">
-      <span class="mob-ico">📋</span><span>ORBAT</span>
+      <span class="mob-ico">📋</span><span>MẶT TRẬN</span>
     </button>
     <button class="mob-dock-btn" data-tab="unit" onclick="openMobileDrawer('unit')">
       <span class="mob-ico">🎯</span><span>ĐƠN VỊ</span>
     </button>
-    <button class="mob-dock-btn" data-tab="ctrl" onclick="openMobileDrawer('ctrl')">
-      <span class="mob-ico">⚙</span><span>ĐIỀU KHIỂN</span>
+    <button class="mob-dock-btn" data-tab="factories" onclick="openMobileDrawer('factories')">
+      <span class="mob-ico">🏭</span><span>XƯỞNG</span>
     </button>
-    <button class="mob-dock-btn" data-tab="ops" onclick="openMobileDrawer('ops')">
-      <span class="mob-ico">☰</span><span>TÁC CHIẾN</span>
+    <button class="mob-dock-btn" data-tab="logistics" onclick="openMobileDrawer('logistics')">
+      <span class="mob-ico">🚚</span><span>VẬN TẢI</span>
     </button>
   </nav>
 
@@ -900,10 +948,9 @@
   <script src="./assets/js/04-engine.js"></script>
   <script src="./assets/js/05-panels.js"></script>
   <script src="./assets/js/06-campaign.js"></script>
-  <script src="./assets/js/07-zombie.js"></script>
   <script src="./assets/js/08-command.js"></script>
   <script src="./assets/js/09-units-ext.js"></script>
-  <script src="./assets/js/10-sandbox.js"></script>
+  <script src="./assets/js/12-logistics-c2.js"></script>
   <script src="./assets/js/11-mobile.js"></script>
 </body>
 </html>

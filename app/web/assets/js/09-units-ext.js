@@ -190,12 +190,21 @@ async function regroupVeteransNow(unitId) {
 }
 
 window.onload = async function () {
+  // Khởi động ngay mặt trận Miền Trung do Bộ Tư lệnh NPC tự động tác chiến
+  if (UNITS.length === 0 && typeof DEFAULT_FRIENDLY_TEMPLATE !== 'undefined') {
+    UNITS = JSON.parse(JSON.stringify(DEFAULT_FRIENDLY_TEMPLATE));
+    SIM.scenarioName = 'CHIẾN DỊCH HẬU CẦN MIỀN TRUNG — ĐÀ NẴNG';
+    SIM.enemyNation = 'Liên quân Đối phương';
+    SIM.hqAutoAI = true;
+    const scenEl = document.getElementById('strip-scen-name');
+    if (scenEl) scenEl.textContent = SIM.scenarioName;
+  }
   initUnitCommanders();
+  if (typeof initLogisticsC2 === 'function') initLogisticsC2();
   initMapLibreMap();
-  setSpeed(0);
+  setSpeed(1);
   const alifeBtn = document.getElementById('btn-layer-alife');
   if (alifeBtn) alifeBtn.classList.toggle('active', SIM.layers.alife);
-  requestNewPromotionBatch(true);
   await populateUnitFilterDropdown();
   await applyPersonnelFilters();
   updateWeatherUI();
@@ -205,11 +214,10 @@ window.onload = async function () {
   try {
     const h = await fetch('/api/health').then(r => r.json());
     if (h.version) APP_VERSION_STR = h.version;
-    addC2Log(`[SYSTEM ${h.version || 'v9.7'} OFFLINE] Khởi động bản .EXE — MapLibre GL + PMTiles (${h.pmtiles_ready ? 'OK' : 'N/A'}) • ${h.dem_source} • SQLite (${h.db.soldiers.toLocaleString('vi-VN')} chiến sĩ).`, true);
+    addC2Log(`[STRATCOM LOGISTICS C2 v10.0] Khởi động Tổng cục Hậu cần & Công nghiệp Quốc phòng — NPC tự động điều hành tác chiến tiền phương.`, true);
   } catch (e) {
-    addC2Log('[SYSTEM v9.7 OFFLINE] Khởi động STRATCOM C2 STUDIO Desktop.', true);
+    addC2Log('[STRATCOM LOGISTICS C2 v10.0] Khởi động chế độ Tổng cục Hậu cần & Công nghiệp Quốc phòng.', true);
   }
-  addC2Log('[OSM ROUTING] Nhấp chuột vào Cầu chiến lược trên bản đồ để Đánh sập / Bắc cầu phao; Lũ quét tự động cắt đường trũng.', true);
-  addC2Log('[SRTM DEM] Vùng phủ Radar & công cụ Measure/LOS tính toán che khuất địa hình thực tế + Tên lửa bám địa hình TERCOM.', true);
+  addC2Log('[NHIỆM VỤ] Vận hành 6 Xưởng sản xuất [FAC], Đặt mua khí tài và Điều phối đoàn vận tải [LOG] ra Điểm Tập Kết / Chiến trường theo Chỉ thị HQ!', true);
   requestAnimationFrame(simLoop);
 };

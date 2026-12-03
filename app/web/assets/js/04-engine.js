@@ -24,10 +24,11 @@ function simLoop(now) {
       runWeatherEngine(dtSec);
       runSensorAndCombatEngine(dtSec);
       runZoneControlEngine();
-      if (SIM.zombieMode) runZombieEngine(dtSec);
+      SIM.hqAutoAI = true;
       runHQCommanderAI(dtSec);
       runUnitTacticalAutonomy(dtSec);
-      if (!SIM.zombieMode) runEnemyInfrastructureAI(dtSec);
+      runEnemyInfrastructureAI(dtSec);
+      if (typeof runLogisticsC2Engine === 'function') runLogisticsC2Engine(dtSec);
       checkALifeMilitiaMobilization();
       runBudgetAndHQAutomation(dtSec);
       evaluateCampaignObjectives();
@@ -463,41 +464,24 @@ function updateShipments(dtSec) {
       arrived = true;
     }
   }
-  if (arrived && SIM.activeView === 'logistics') renderLogisticsTable();
-  else if (SIM.activeView === 'logistics') renderShipmentList();
+  if (arrived && (SIM.activeView === 'factories' || SIM.activeView === 'logistics')) {
+    renderLogisticsTable();
+    if (typeof renderLogisticsC2All === 'function') renderLogisticsC2All();
+  } else if (SIM.activeView === 'factories' || SIM.activeView === 'logistics') {
+    renderShipmentList();
+  }
 }
 
 function runBudgetAndHQAutomation(dtSec) {
-  // Cộng Ngân sách Quốc phòng mỗi 6 giờ mô phỏng theo % vùng kiểm soát
+  // Cộng Ngân sách Quốc phòng mỗi 6 giờ mô phỏng theo % vùng kiểm soát & Tín nhiệm HQ
   SIM.budgetAccrualTimerSec += dtSec;
   if (SIM.budgetAccrualTimerSec >= 21600) {
     SIM.budgetAccrualTimerSec = 0;
     const avgCtrl = CONTROL_ZONES.reduce((a, b) => a + b.controlPct, 0) / Math.max(1, CONTROL_ZONES.length);
-    const income = Math.round(350 * (avgCtrl / 100));
+    const trustMult = typeof LOG_C2 !== 'undefined' ? (0.6 + 0.6 * (LOG_C2.trustPct / 100)) : 1.0;
+    const income = Math.round(350 * (avgCtrl / 100) * trustMult);
     SIM.budgetB = +(SIM.budgetB + income).toFixed(1);
-    addC2Log(`[NGÂN SÁCH] Giải ngân bổ sung +${income} tỷ VNĐ theo tỷ lệ kiểm soát địa bàn (${Math.round(avgCtrl)}%).`);
+    addC2Log(`[NGÂN SÁCH] Giải ngân bổ sung +${income} tỷ VNĐ (Kiểm soát ${Math.round(avgCtrl)}% • Tín nhiệm HQ ${typeof LOG_C2 !== 'undefined' ? LOG_C2.trustPct : 85}%).`);
     updateLossStripUI();
-  }
-
-  // HQ tự động gửi công điện chi viện nếu có đơn vị cạn đạn/dầu dưới 35%
-  SIM.hqCheckTimerSec += dtSec;
-  if (SIM.hqCheckTimerSec >= 1800) {
-    SIM.hqCheckTimerSec = 0;
-    const lowUnit = UNITS.find(u => u.side === 'friendly' && u.hp > 0 && (u.ammoPct < 35 || u.fuelPct < 35));
-    if (lowUnit && SIM.hqRequests.length < 3) {
-      SIM.hqRequests.push({
-        id: 'REQ-' + String(Math.floor(10 + Math.random() * 89)),
-        from: `HQ-305 (Yêu cầu cho ${lowUnit.callsign})`,
-        title: `Bổ sung khẩn cấp hậu cần cho ${lowUnit.callsign}`,
-        reason: `Đơn vị đang cạn dự trữ (Đạn ${Math.round(lowUnit.ammoPct)}% / Dầu ${Math.round(lowUnit.fuelPct)}%).`,
-        items: [
-          { code: 'LOG-FUEL', name: 'Bồn nhiên liệu Quân sự (10.000L)', reqQty: 4, approvedQty: 4 },
-          { code: 'LOG-MED', name: 'Cơ số Vật tư Quân y & Sửa chữa', reqQty: 4, approvedQty: 4 }
-        ]
-      });
-      document.getElementById('hq-req-count').textContent = SIM.hqRequests.length;
-      SFX.alert();
-      addC2Log(`[CÔNG ĐIỆN HQ] HQ-305 gửi yêu cầu chi viện khẩn cho ${lowUnit.callsign}.`);
-    }
   }
 }
