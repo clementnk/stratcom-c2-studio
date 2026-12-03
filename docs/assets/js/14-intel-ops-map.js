@@ -122,13 +122,20 @@ function captureIntelWave(isManual = false) {
     }
     blockList.push({
       side: 'hostile', lng: startPt[0], lat: startPt[1],
-      echelon: 'XXX',
-      title: `MŨI TIẾN CÔNG ĐỊCH #${idx + 1}`,
-      sub: `Đợt ${INTEL_MAP.waveNum} • ${h.code} (HP ${h.hp}%)`
+      branch: h.code,
+      echelon: h.domain === 'sea' ? 'TF' : 'XXX',
+      title: h.callsign
     });
   });
 
-  // 2. Mũi tên Xanh dương / Xanh lục đậm phản kích của Quân Ta (tối đa 3 mũi chủ lực)
+  // 2. Mũi tên Xanh dương đậm phản kích của Quân Ta + Sở chỉ huy SĐ 305 (chuẩn NATO)
+  const hqUnit = friendlies.find(f => f.code === 'HQ');
+  if (hqUnit) {
+    blockList.push({
+      side: 'friendly', lng: hqUnit.lng, lat: hqUnit.lat,
+      branch: 'HQ', echelon: 'XX', title: 'SĐ 305', unitId: hqUnit.id
+    });
+  }
   const friendlyDrives = friendlies.filter(f => f.code !== 'HQ').slice(0, 3);
   friendlyDrives.forEach((f, idx) => {
     const startPt = [f.lng, f.lat];
@@ -145,10 +152,9 @@ function captureIntelWave(isManual = false) {
     }
     blockList.push({
       side: 'friendly', lng: startPt[0], lat: startPt[1],
-      echelon: f.code === 'INF' || f.code === 'ARM' ? 'XX' : 'X',
+      branch: f.code,
+      echelon: f.code === 'INF' || f.code === 'ARM' ? 'II' : (f.code === 'SAM' ? 'III' : 'X'),
       title: f.callsign,
-      sub: `HP ${f.hp}% • Đạn ${Math.round(f.ammoPct)}%`,
-      warn: f.ammoPct < 45 || f.fuelPct < 45,
       unitId: f.id
     });
   });
@@ -194,6 +200,122 @@ function captureIntelWave(isManual = false) {
   else addC2Log(`[TÌNH BÁO ĐỢT #${INTEL_MAP.waveNum}] ${INTEL_MAP.subline}`);
 }
 
+// ==================== BỘ TẠO KÝ HIỆU CHUẨN NATO (RASTER PNG TỪ CANVAS — KHÔNG DÙNG VECTOR/SVG) ====================
+const _natoPngCache = {};
+
+function createNatoRasterPng(branchCode, side, echelon, shortLabel) {
+  const key = `${branchCode}|${side}|${echelon}|${shortLabel}`;
+  if (_natoPngCache[key]) return _natoPngCache[key];
+
+  // Vẽ ở độ phân giải 2x Retina ra ảnh raster PNG
+  const dpr = 2;
+  const W = 74, H = 56;
+  const cv = document.createElement('canvas');
+  cv.width = W * dpr;
+  cv.height = H * dpr;
+  const ctx = cv.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const isHostile = side === 'hostile';
+  const isLog = side === 'logistics';
+  const stroke = isHostile ? '#B91C1C' : (isLog ? '#7C4A03' : '#1E40AF');
+  const fill = isHostile ? 'rgba(254, 242, 242, 0.94)' : (isLog ? 'rgba(254, 249, 231, 0.94)' : 'rgba(248, 250, 252, 0.94)');
+
+  // 1. Ký hiệu cấp đơn vị chuẩn NATO phía trên khung (XX, X, III, II)
+  if (echelon) {
+    ctx.fillStyle = stroke;
+    ctx.font = '700 9px "IBM Plex Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(echelon, W / 2, 13);
+  }
+
+  // 2. Khung chữ nhật chuẩn NATO APP-6 (giống bản đồ Overlord 1944)
+  const bx = 17, by = 15, bw = 40, bh = 25;
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 2.0;
+  ctx.fillRect(bx, by, bw, bh);
+  ctx.strokeRect(bx, by, bw, bh);
+
+  // 3. Ký hiệu binh chủng chuẩn NATO bên trong khung
+  ctx.beginPath();
+  ctx.strokeStyle = stroke;
+  ctx.fillStyle = stroke;
+  ctx.lineWidth = 1.8;
+
+  if (branchCode === 'INF') {
+    // Bộ binh: dấu X nối 4 góc
+    ctx.moveTo(bx, by); ctx.lineTo(bx + bw, by + bh);
+    ctx.moveTo(bx + bw, by); ctx.lineTo(bx, by + bh);
+    ctx.stroke();
+  } else if (branchCode === 'ARM') {
+    // Tăng Thiết giáp: hình bầu dục ngang (xích xe tăng)
+    ctx.ellipse(bx + bw / 2, by + bh / 2, 13, 6.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (branchCode === 'ART') {
+    // Pháo binh: chấm tròn đặc giữa tâm
+    ctx.arc(bx + bw / 2, by + bh / 2, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (branchCode === 'SAM') {
+    // Phòng không / Tên lửa: vòm cung đáy
+    ctx.arc(bx + bw / 2, by + bh, 12, Math.PI, 0);
+    ctx.stroke();
+  } else if (branchCode === 'HQ') {
+    // Sở chỉ huy: cán cờ kéo dài bên trái
+    ctx.moveTo(bx, by + bh); ctx.lineTo(bx, by + bh + 12);
+    ctx.stroke();
+    ctx.font = '700 9px "IBM Plex Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('HQ', bx + bw / 2, by + bh / 2 + 0.5);
+  } else if (branchCode === 'AIR') {
+    // Không quân: cánh máy bay (hình số 8 ngang)
+    ctx.moveTo(bx + 8, by + 7); ctx.lineTo(bx + bw - 8, by + bh - 7);
+    ctx.lineTo(bx + bw - 8, by + 7); ctx.lineTo(bx + 8, by + bh - 7);
+    ctx.closePath();
+    ctx.stroke();
+  } else if (branchCode === 'FFG' || branchCode === 'DDG' || branchCode === 'SEA' || branchCode === 'SSK') {
+    // Hải quân / Tàu ngầm: biểu tượng mỏ neo / chữ V thủy quân
+    ctx.moveTo(bx + bw / 2, by + 5); ctx.lineTo(bx + bw / 2, by + bh - 5);
+    ctx.moveTo(bx + 12, by + 10); ctx.lineTo(bx + bw - 12, by + 10);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(bx + bw / 2, by + bh - 10, 7, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+  } else if (branchCode === 'SUP' || branchCode === 'DEPOT' || branchCode === 'FAC') {
+    // Hậu cần / Kho / Xưởng: thanh ngang chuẩn NATO CSS ở đáy khung
+    ctx.moveTo(bx, by + bh - 6); ctx.lineTo(bx + bw, by + bh - 6);
+    ctx.stroke();
+    ctx.font = '700 8px "IBM Plex Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(branchCode === 'FAC' ? 'IND' : (branchCode === 'DEPOT' ? 'DEP' : 'SUP'), bx + bw / 2, by + 9.5);
+  } else {
+    // Mặc định: Bộ binh cơ giới (X + oval)
+    ctx.moveTo(bx, by); ctx.lineTo(bx + bw, by + bh);
+    ctx.moveTo(bx + bw, by); ctx.lineTo(bx, by + bh);
+    ctx.stroke();
+  }
+
+  // 4. Mã phiên hiệu ngắn chuẩn bản đồ tham mưu bên dưới khung (VD: 305, 203, E274 — không nhồi HP/Đạn)
+  if (shortLabel) {
+    ctx.font = '700 9.5px "IBM Plex Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    // Viền sáng nhẹ quanh chữ để đọc rõ trên nền bản đồ Cartography
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(255, 253, 245, 0.92)';
+    ctx.strokeText(shortLabel, W / 2, by + bh + 3);
+    ctx.fillStyle = isHostile ? '#7F1D1D' : (isLog ? '#5C3704' : '#1E293B');
+    ctx.fillText(shortLabel, W / 2, by + bh + 3);
+  }
+
+  const url = cv.toDataURL('image/png');
+  _natoPngCache[key] = url;
+  return url;
+}
+
 function renderIntelOpsMap() {
   if (!map || !mapLoaded) return;
   const sPoly = map.getSource('ops-arrows-poly');
@@ -203,38 +325,33 @@ function renderIntelOpsMap() {
   if (sFront && INTEL_MAP.frontlines) sFront.setData(INTEL_MAP.frontlines);
   if (sSal && INTEL_MAP.sectors) sSal.setData(INTEL_MAP.sectors);
 
-  // Vẽ các hộp chú thích chiến dịch kiểu bản đồ in giấy (Image 1, 2, 4)
+  // Xóa sạch thẻ thông tin cũ, thay bằng con dấu ảnh Raster PNG chuẩn NATO tại đúng khu vực chiến thuật
   while (opsBlockMarkers.length) {
     const m = opsBlockMarkers.pop();
     if (m) m.remove();
   }
-  INTEL_MAP.unitBlocks.forEach(b => {
-    const el = document.createElement('div');
+  INTEL_MAP.unitBlocks.forEach((b, idx) => {
     const isHostile = b.side === 'hostile';
-    if (isHostile) {
-      // Hộp chữ nhật xám đen / đỏ kiểu Western Front 1918
-      el.style.cssText = 'cursor:default;white-space:nowrap;font-family:"IBM Plex Mono",monospace;padding:3px 7px;border-radius:2px;background:rgba(30,27,27,0.92);border-left:4px solid #DC2626;color:#F8FAFC;box-shadow:0 2px 6px rgba(0,0,0,0.4);';
-      el.innerHTML = `<div style="font-size:9.5px;font-weight:700;letter-spacing:0.03em">${b.title}</div><div style="font-size:8.5px;color:#FCA5A5">${b.sub}</div>`;
-    } else {
-      // Hộp NATO nền trắng kem viền xanh dương/xanh lá có ký hiệu cấp đơn vị XX/X kiểu Overlord 1944
-      el.style.cssText = `cursor:pointer;white-space:nowrap;font-family:"IBM Plex Mono",monospace;text-align:center;`;
-      el.innerHTML = `
-        <div style="font-size:8px;font-weight:700;color:#1E3A8A;line-height:1;margin-bottom:1px;text-shadow:0 0 3px #FFF">${b.echelon || 'XX'}</div>
-        <div style="padding:2px 6px;border-radius:2px;background:rgba(255,253,245,0.95);border:1.8px solid ${b.warn ? '#D97706' : '#1D4ED8'};color:#0F172A;box-shadow:0 2px 5px rgba(0,0,0,0.28);">
-          <div style="font-size:9.5px;font-weight:700;color:#1E3A8A">${b.title}</div>
-          <div style="font-size:8px;font-weight:600;color:${b.warn ? '#B45309' : '#334155'}">${b.sub}</div>
-        </div>
-      `;
-      if (b.unitId) {
-        el.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          selectUnit(b.unitId);
-          if (isMobileViewport()) openMobileDrawer('unit');
-        });
-      }
+    // Dịch nhẹ vị trí đặt ký hiệu ra sau đuôi mũi tên / khu vực chiến thuật để không đè lên đầu mũi tên
+    const offsetLng = isHostile ? 0.08 : -0.07;
+    const offsetLat = (idx % 2 === 0 ? 0.04 : -0.04);
+    const shortCode = isHostile ? `ĐỊCH-${idx + 1}` : (b.title || 'TA').replace('OPFOR-', '');
+    const branch = b.branch || (isHostile ? 'DDG' : 'INF');
+    const pngUrl = createNatoRasterPng(branch, b.side, b.echelon || (isHostile ? 'XXX' : 'XX'), shortCode);
+
+    const img = document.createElement('img');
+    img.src = pngUrl;
+    img.alt = shortCode;
+    img.style.cssText = 'width:74px;height:56px;cursor:pointer;user-select:none;-webkit-user-drag:none;display:block;';
+    if (b.unitId) {
+      img.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        selectUnit(b.unitId);
+        if (isMobileViewport()) openMobileDrawer('unit');
+      });
     }
-    const m = new maplibregl.Marker({ element: el, anchor: 'center' })
-      .setLngLat([b.lng, b.lat])
+    const m = new maplibregl.Marker({ element: img, anchor: 'center' })
+      .setLngLat([b.lng + offsetLng, b.lat + offsetLat])
       .addTo(map);
     opsBlockMarkers.push(m);
   });

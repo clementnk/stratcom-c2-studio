@@ -932,30 +932,43 @@ function renderConvoysOnMap() {
     }
   };
 
+  const upsertNatoStamp = (id, lng, lat, branch, echelon, label, onClick) => {
+    activeIds.add(id);
+    const png = typeof createNatoRasterPng === 'function' ? createNatoRasterPng(branch, 'logistics', echelon, label) : null;
+    if (!logisticsMapMarkers[id]) {
+      const el = document.createElement('img');
+      if (png) el.src = png;
+      el.alt = label;
+      el.style.cssText = 'width:62px;height:46px;cursor:pointer;user-select:none;-webkit-user-drag:none;display:block;';
+      if (onClick) el.addEventListener('click', (ev) => { ev.stopPropagation(); onClick(); });
+      logisticsMapMarkers[id] = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([lng, lat]).addTo(map);
+    } else {
+      logisticsMapMarkers[id].setLngLat([lng, lat]);
+      const el = logisticsMapMarkers[id].getElement();
+      if (png && el.tagName === 'IMG' && el.src !== png) el.src = png;
+    }
+  };
+
   Object.values(LOG_C2.depots).forEach(d => {
-    ptFeats.push({ type: 'Feature', properties: { kind: 'staging', color: '#FBBF24' }, geometry: { type: 'Point', coordinates: [d.lng, d.lat] } });
-    upsertMarker(d.id, d.lng, d.lat, `<span style="color:#FDE047">🏛 ${d.code}</span>`, () => { LOG_C2.selectedDepotTab = d.id; switchView('factories'); });
+    upsertNatoStamp(d.id, d.lng, d.lat, 'DEPOT', 'XXX', d.code, () => { LOG_C2.selectedDepotTab = d.id; switchView('factories'); });
   });
   LOG_C2.factories.forEach(f => {
-    ptFeats.push({ type: 'Feature', properties: { kind: 'factory', color: f.hp < 50 ? '#EF4444' : (f.activeJob ? '#A7D15A' : '#94A3B8') }, geometry: { type: 'Point', coordinates: [f.lng, f.lat] } });
-    upsertMarker(f.id, f.lng, f.lat, `🏭 ${f.code}${f.activeJob ? ' ⚡' : ''}${f.hp < 50 ? ' 🔥' : ''}`, () => switchView('factories'));
+    upsertNatoStamp(f.id, f.lng, f.lat, 'FAC', '', f.code, () => switchView('factories'));
   });
   LOG_C2.stagingPoints.forEach(s => {
-    ptFeats.push({ type: 'Feature', properties: { kind: 'staging', color: '#38BDF8' }, geometry: { type: 'Point', coordinates: [s.lng, s.lat] } });
-    upsertMarker(s.id, s.lng, s.lat, `<span style="color:#7DD3FC">⛺ ${s.code}</span>`, () => switchView('logistics'));
+    upsertNatoStamp(s.id, s.lng, s.lat, 'SUP', 'II', s.code.replace('TK-', ''), () => switchView('logistics'));
   });
   LOG_C2.railBridges.forEach(b => {
     if (b.hp <= 0) {
-      upsertMarker(b.id, b.lng, b.lat, `<span style="color:#F87171">💥 ${b.name} ${b.repairing ? '(ĐANG SỬA)' : '(SẬP)'}</span>`, () => switchView('logistics'));
+      upsertMarker(b.id, b.lng, b.lat, `<span style="color:#B91C1C;background:#FEF2F2;padding:1px 4px;border:1px solid #B91C1C">CẦU SẬP: ${b.name}</span>`, () => switchView('logistics'));
     }
   });
   LOG_C2.convoys.forEach(c => {
     const tm = TRANSPORT_MODES[c.mode] || TRANSPORT_MODES.TRUCK;
     const coords = [[c.lng, c.lat], ...c.routeWaypoints.map(w => [w[1], w[0]])];
     if (coords.length >= 2) lineFeats.push({ type: 'Feature', properties: { color: tm.color }, geometry: { type: 'LineString', coordinates: coords } });
-    const ico = c.mode === 'TRAIN' ? '🚂' : (c.mode === 'HELI' ? '🚁' : (c.mode === 'SHIP' ? '🚢' : '🚚'));
     ptFeats.push({ type: 'Feature', properties: { kind: 'convoy', color: tm.color }, geometry: { type: 'Point', coordinates: [c.lng, c.lat] } });
-    upsertMarker(c.id, c.lng, c.lat, `<span style="color:${tm.color}">${ico} ${c.id}→${c.targetName}</span>`, () => switchView('logistics'));
+    upsertNatoStamp(c.id, c.lng, c.lat, 'SUP', 'I', c.id, () => switchView('logistics'));
   });
 
   Object.keys(logisticsMapMarkers).forEach(id => {

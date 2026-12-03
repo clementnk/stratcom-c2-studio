@@ -633,7 +633,7 @@ def main():
         '<script src="./assets/js/00-static-shim.js"></script>\n  <script src="./assets/js/01-state.js"></script>',
     )
     # Cache-bust JS & CSS so iPhone Safari / Android Chrome always load the latest release immediately
-    idx = idx.replace('.js"></script>', '.js?v=14"></script>').replace('app.css" />', 'app.css?v=14" />')
+    idx = idx.replace('.js"></script>', '.js?v=15"></script>').replace('app.css" />', 'app.css?v=15" />')
     (DOCS / "index.html").write_text(idx, encoding="utf-8")
 
     # 5. Patch docs/assets/js/02-map.js so PMTiles URL resolves relative to GitHub Pages subpath!
