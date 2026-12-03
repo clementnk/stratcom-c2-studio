@@ -932,14 +932,14 @@ function renderConvoysOnMap() {
     }
   };
 
-  const upsertNatoStamp = (id, lng, lat, branch, echelon, label, onClick) => {
+  const upsertNatoStamp = (id, lng, lat, branch, echelon, label, stackCount, onClick) => {
     activeIds.add(id);
-    const png = typeof createNatoRasterPng === 'function' ? createNatoRasterPng(branch, 'logistics', echelon, label) : null;
+    const png = typeof createNatoRasterPng === 'function' ? createNatoRasterPng(branch, 'logistics', echelon, label, stackCount || 1) : null;
     if (!logisticsMapMarkers[id]) {
       const el = document.createElement('img');
       if (png) el.src = png;
       el.alt = label;
-      el.style.cssText = 'width:62px;height:46px;cursor:pointer;user-select:none;-webkit-user-drag:none;display:block;';
+      el.style.cssText = 'width:66px;height:49px;cursor:pointer;user-select:none;-webkit-user-drag:none;display:block;';
       if (onClick) el.addEventListener('click', (ev) => { ev.stopPropagation(); onClick(); });
       logisticsMapMarkers[id] = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([lng, lat]).addTo(map);
     } else {
@@ -949,26 +949,58 @@ function renderConvoysOnMap() {
     }
   };
 
-  Object.values(LOG_C2.depots).forEach(d => {
-    upsertNatoStamp(d.id, d.lng, d.lat, 'DEPOT', 'XXX', d.code, () => { LOG_C2.selectedDepotTab = d.id; switchView('factories'); });
+  // Gom các Xưởng / Điểm Tập Kết / Đoàn xe cùng loại trong bán kính 25km thành 1 ký hiệu + số chấm đen trên đầu
+  const clusterLogNodes = (items, radiusKm = 25) => {
+    const out = [];
+    items.forEach(it => {
+      const found = out.find(c => c.branch === it.branch && haversineKm(c.lat, c.lng, it.lat, it.lng) <= radiusKm);
+      if (found) {
+        const n = found.count + 1;
+        found.lat = (found.lat * found.count + it.lat) / n;
+        found.lng = (found.lng * found.count + it.lng) / n;
+        found.count = n;
+      } else {
+        out.push({ ...it, count: 1 });
+      }
+    });
+    return out;
+  };
+
+  const logItems = [
+    ...Object.values(LOG_C2.depots).map(d => ({
+      id: d.id, lat: d.lat, lng: d.lng, branch: 'DEPOT', echelon: 'XXX', label: d.code,
+      onClick: () => { LOG_C2.selectedDepotTab = d.id; switchView('factories'); }
+    })),
+    ...LOG_C2.factories.map(f => ({
+      id: f.id, lat: f.lat, lng: f.lng, branch: 'FAC', echelon: '', label: f.code,
+      onClick: () => switchView('factories')
+    })),
+    ...LOG_C2.stagingPoints.map(s => ({
+      id: s.id, lat: s.lat, lng: s.lng, branch: 'SUP', echelon: 'II', label: s.code.replace('TK-', ''),
+      onClick: () => switchView('logistics')
+    }))
+  ];
+
+  clusterLogNodes(logItems, 25).forEach(n => {
+    upsertNatoStamp(n.id, n.lng, n.lat, n.branch, n.echelon, n.count > 1 ? `${n.label}` : n.label, n.count, n.onClick);
   });
-  LOG_C2.factories.forEach(f => {
-    upsertNatoStamp(f.id, f.lng, f.lat, 'FAC', '', f.code, () => switchView('factories'));
-  });
-  LOG_C2.stagingPoints.forEach(s => {
-    upsertNatoStamp(s.id, s.lng, s.lat, 'SUP', 'II', s.code.replace('TK-', ''), () => switchView('logistics'));
-  });
+
   LOG_C2.railBridges.forEach(b => {
     if (b.hp <= 0) {
       upsertMarker(b.id, b.lng, b.lat, `<span style="color:#B91C1C;background:#FEF2F2;padding:1px 4px;border:1px solid #B91C1C">CẦU SẬP: ${b.name}</span>`, () => switchView('logistics'));
     }
   });
+
+  const convoyNodes = [];
   LOG_C2.convoys.forEach(c => {
     const tm = TRANSPORT_MODES[c.mode] || TRANSPORT_MODES.TRUCK;
     const coords = [[c.lng, c.lat], ...c.routeWaypoints.map(w => [w[1], w[0]])];
     if (coords.length >= 2) lineFeats.push({ type: 'Feature', properties: { color: tm.color }, geometry: { type: 'LineString', coordinates: coords } });
     ptFeats.push({ type: 'Feature', properties: { kind: 'convoy', color: tm.color }, geometry: { type: 'Point', coordinates: [c.lng, c.lat] } });
-    upsertNatoStamp(c.id, c.lng, c.lat, 'SUP', 'I', c.id, () => switchView('logistics'));
+    convoyNodes.push({ id: c.id, lat: c.lat, lng: c.lng, branch: 'SUP', echelon: 'I', label: c.id, onClick: () => switchView('logistics') });
+  });
+  clusterLogNodes(convoyNodes, 25).forEach(n => {
+    upsertNatoStamp(`CV-${n.id}`, n.lng, n.lat, 'SUP', 'I', n.label, n.count, n.onClick);
   });
 
   Object.keys(logisticsMapMarkers).forEach(id => {

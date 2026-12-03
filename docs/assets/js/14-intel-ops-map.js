@@ -120,22 +120,18 @@ function captureIntelWave(isManual = false) {
         geometry: { type: 'Polygon', coordinates: [poly] }
       });
     }
+  });
+  // Đưa toàn bộ đơn vị địch còn sống vào blockList để gom nhóm chấm đen chính xác tại cùng địa điểm
+  hostiles.forEach(h => {
     blockList.push({
-      side: 'hostile', lng: startPt[0], lat: startPt[1],
+      side: 'hostile', lng: h.lng, lat: h.lat,
       branch: h.code,
       echelon: h.domain === 'sea' ? 'TF' : 'XXX',
       title: h.callsign
     });
   });
 
-  // 2. Mũi tên Xanh dương đậm phản kích của Quân Ta + Sở chỉ huy SĐ 305 (chuẩn NATO)
-  const hqUnit = friendlies.find(f => f.code === 'HQ');
-  if (hqUnit) {
-    blockList.push({
-      side: 'friendly', lng: hqUnit.lng, lat: hqUnit.lat,
-      branch: 'HQ', echelon: 'XX', title: 'SĐ 305', unitId: hqUnit.id
-    });
-  }
+  // 2. Mũi tên Xanh dương đậm phản kích của Quân Ta + toàn bộ đơn vị Ta (gom nhóm cùng loại tại cùng khu vực)
   const friendlyDrives = friendlies.filter(f => f.code !== 'HQ').slice(0, 3);
   friendlyDrives.forEach((f, idx) => {
     const startPt = [f.lng, f.lat];
@@ -150,11 +146,13 @@ function captureIntelWave(isManual = false) {
         geometry: { type: 'Polygon', coordinates: [poly] }
       });
     }
+  });
+  friendlies.forEach(f => {
     blockList.push({
-      side: 'friendly', lng: startPt[0], lat: startPt[1],
+      side: 'friendly', lng: f.lng, lat: f.lat,
       branch: f.code,
-      echelon: f.code === 'INF' || f.code === 'ARM' ? 'II' : (f.code === 'SAM' ? 'III' : 'X'),
-      title: f.callsign,
+      echelon: f.code === 'HQ' ? 'XX' : (f.code === 'INF' || f.code === 'ARM' ? 'II' : (f.code === 'SAM' ? 'III' : 'X')),
+      title: f.code === 'HQ' ? 'SĐ 305' : f.callsign,
       unitId: f.id
     });
   });
@@ -203,13 +201,13 @@ function captureIntelWave(isManual = false) {
 // ==================== BỘ TẠO KÝ HIỆU CHUẨN NATO (RASTER PNG TỪ CANVAS — KHÔNG DÙNG VECTOR/SVG) ====================
 const _natoPngCache = {};
 
-function createNatoRasterPng(branchCode, side, echelon, shortLabel) {
-  const key = `${branchCode}|${side}|${echelon}|${shortLabel}`;
+function createNatoRasterPng(branchCode, side, echelon, shortLabel, stackCount = 1) {
+  const key = `${branchCode}|${side}|${echelon}|${shortLabel}|${stackCount}`;
   if (_natoPngCache[key]) return _natoPngCache[key];
 
   // Vẽ ở độ phân giải 2x Retina ra ảnh raster PNG
   const dpr = 2;
-  const W = 74, H = 56;
+  const W = 78, H = 58;
   const cv = document.createElement('canvas');
   cv.width = W * dpr;
   cv.height = H * dpr;
@@ -221,17 +219,40 @@ function createNatoRasterPng(branchCode, side, echelon, shortLabel) {
   const stroke = isHostile ? '#B91C1C' : (isLog ? '#7C4A03' : '#1E40AF');
   const fill = isHostile ? 'rgba(254, 242, 242, 0.94)' : (isLog ? 'rgba(254, 249, 231, 0.94)' : 'rgba(248, 250, 252, 0.94)');
 
-  // 1. Ký hiệu cấp đơn vị chuẩn NATO phía trên khung (XX, X, III, II)
-  if (echelon) {
+  // 1. Trên đầu khung NATO:
+  //    - Nếu có nhiều đơn vị cùng loại tại cùng địa điểm (stackCount > 1): vẽ số chấm đen (●) tương ứng!
+  //    - Nếu chỉ có 1 đơn vị: vẽ ký hiệu cấp đơn vị chuẩn NATO (XX, X, III, II)
+  if (stackCount > 1) {
+    const dots = Math.min(stackCount, 6);
+    const r = 2.6;
+    const gap = 7.5;
+    const totalW = (dots - 1) * gap;
+    const startX = W / 2 - totalW / 2;
+    ctx.fillStyle = '#111827';
+    ctx.strokeStyle = 'rgba(255, 253, 245, 0.95)';
+    ctx.lineWidth = 1.4;
+    for (let i = 0; i < dots; i++) {
+      ctx.beginPath();
+      ctx.arc(startX + i * gap, 9.5, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fill();
+    }
+    if (stackCount > 6) {
+      ctx.font = '700 8px "IBM Plex Mono", monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`+${stackCount - 6}`, startX + totalW + 4.5, 9.5);
+    }
+  } else if (echelon) {
     ctx.fillStyle = stroke;
     ctx.font = '700 9px "IBM Plex Mono", monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
-    ctx.fillText(echelon, W / 2, 13);
+    ctx.fillText(echelon, W / 2, 13.5);
   }
 
   // 2. Khung chữ nhật chuẩn NATO APP-6 (giống bản đồ Overlord 1944)
-  const bx = 17, by = 15, bw = 40, bh = 25;
+  const bx = 19, by = 16, bw = 40, bh = 25;
   ctx.fillStyle = fill;
   ctx.strokeStyle = stroke;
   ctx.lineWidth = 2.0;
@@ -316,6 +337,28 @@ function createNatoRasterPng(branchCode, side, echelon, shortLabel) {
   return url;
 }
 
+// Gom các đơn vị cùng phe & cùng binh chủng ở gần nhau (<= radiusKm) thành 1 ký hiệu NATO kèm số chấm đen trên đầu
+function clusterSameTypeBlocks(blocks, radiusKm = 35) {
+  const clusters = [];
+  blocks.forEach(b => {
+    const branch = b.branch || (b.side === 'hostile' ? 'DDG' : 'INF');
+    const found = clusters.find(c =>
+      c.side === b.side &&
+      c.branch === branch &&
+      haversineKm(c.lat, c.lng, b.lat, b.lng) <= radiusKm
+    );
+    if (found) {
+      const n = found.count + 1;
+      found.lat = (found.lat * found.count + b.lat) / n;
+      found.lng = (found.lng * found.count + b.lng) / n;
+      found.count = n;
+    } else {
+      clusters.push({ ...b, branch, count: 1 });
+    }
+  });
+  return clusters;
+}
+
 function renderIntelOpsMap() {
   if (!map || !mapLoaded) return;
   const sPoly = map.getSource('ops-arrows-poly');
@@ -325,24 +368,24 @@ function renderIntelOpsMap() {
   if (sFront && INTEL_MAP.frontlines) sFront.setData(INTEL_MAP.frontlines);
   if (sSal && INTEL_MAP.sectors) sSal.setData(INTEL_MAP.sectors);
 
-  // Xóa sạch thẻ thông tin cũ, thay bằng con dấu ảnh Raster PNG chuẩn NATO tại đúng khu vực chiến thuật
+  // Xóa sạch ký hiệu cũ, gom các đơn vị giống nhau tại cùng địa điểm thành 1 ký hiệu NATO có chấm đen trên đầu
   while (opsBlockMarkers.length) {
     const m = opsBlockMarkers.pop();
     if (m) m.remove();
   }
-  INTEL_MAP.unitBlocks.forEach((b, idx) => {
+  const clustered = clusterSameTypeBlocks(INTEL_MAP.unitBlocks, 35);
+  clustered.forEach((b, idx) => {
     const isHostile = b.side === 'hostile';
-    // Dịch nhẹ vị trí đặt ký hiệu ra sau đuôi mũi tên / khu vực chiến thuật để không đè lên đầu mũi tên
     const offsetLng = isHostile ? 0.08 : -0.07;
     const offsetLat = (idx % 2 === 0 ? 0.04 : -0.04);
     const shortCode = isHostile ? `ĐỊCH-${idx + 1}` : (b.title || 'TA').replace('OPFOR-', '');
-    const branch = b.branch || (isHostile ? 'DDG' : 'INF');
-    const pngUrl = createNatoRasterPng(branch, b.side, b.echelon || (isHostile ? 'XXX' : 'XX'), shortCode);
+    const pngUrl = createNatoRasterPng(b.branch, b.side, b.echelon || (isHostile ? 'XXX' : 'XX'), shortCode, b.count);
 
     const img = document.createElement('img');
     img.src = pngUrl;
-    img.alt = shortCode;
-    img.style.cssText = 'width:74px;height:56px;cursor:pointer;user-select:none;-webkit-user-drag:none;display:block;';
+    img.alt = `${shortCode} (${b.count})`;
+    img.title = b.count > 1 ? `${shortCode} (Gồm ${b.count} đơn vị ${b.branch} tại khu vực này)` : shortCode;
+    img.style.cssText = 'width:78px;height:58px;cursor:pointer;user-select:none;-webkit-user-drag:none;display:block;';
     if (b.unitId) {
       img.addEventListener('click', (ev) => {
         ev.stopPropagation();
