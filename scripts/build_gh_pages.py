@@ -581,18 +581,16 @@ def main():
         shutil.rmtree(DOCS)
     DOCS.mkdir(parents=True, exist_ok=True)
 
-    # 1. Copy web assets & PMTiles
+    # 1. Copy web assets (100% Pure Vector Map — zero heavy raster PMTiles!)
     shutil.copytree(WEB_SRC / "vendor", DOCS / "vendor")
     shutil.copytree(WEB_SRC / "assets", DOCS / "assets")
-    (DOCS / "tiles").mkdir(exist_ok=True)
-    shutil.copy2(DATA_SRC / "vietnam_tactical.pmtiles", DOCS / "tiles" / "vietnam_tactical.pmtiles")
 
     # 2. Generate PWA icons & manifest.json
     make_pwa_icons(DOCS / "assets")
     manifest = {
-        "name": "STRATCOM C2 STUDIO — Tác chiến Việt Nam",
-        "short_name": "STRATCOM C2",
-        "description": "Mô phỏng Chỉ huy Tác chiến C2 Offline — MapLibre GL, PMTiles, SRTM DEM, OSM Routing & Sandbox 2 phe",
+        "name": "STRATCOM LOGISTICS C2 — Tổng cục Hậu cần",
+        "short_name": "STRATCOM LOG",
+        "description": "Mô phỏng Tổng cục Hậu cần & Công nghiệp Quốc phòng — Bản đồ Vector GPU, Xưởng SX, Đặt mua & Vận tải 3 cấp",
         "start_url": "./index.html",
         "scope": "./",
         "display": "standalone",

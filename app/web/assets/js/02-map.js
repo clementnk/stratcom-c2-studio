@@ -29,23 +29,26 @@ function makeGeoCircleRing(lat, lng, radiusKm, steps = 48) {
   return ring;
 }
 
+const MAP_MIN_ZOOM = 4.8;
+const MAP_MAX_ZOOM = 11.8;
+
 function panMapTo(lat, lng) {
   if (map) map.easeTo({ center: [lng, lat], duration: 450 });
 }
 
 function flyMapTo(lat, lng, zoom) {
-  if (map) map.flyTo({ center: [lng, lat], zoom: Math.max(2.5, Math.min(16.5, zoom - 0.5)), duration: 750 });
+  if (map) map.flyTo({ center: [lng, lat], zoom: Math.max(MAP_MIN_ZOOM, Math.min(MAP_MAX_ZOOM, zoom - 0.5)), duration: 750 });
 }
 
 function zoomMapBy(delta) {
   if (!map) return;
-  const target = Math.max(2.5, Math.min(16.5, map.getZoom() + delta));
+  const target = Math.max(MAP_MIN_ZOOM, Math.min(MAP_MAX_ZOOM, map.getZoom() + delta));
   map.easeTo({ zoom: target, duration: 260 });
 }
 
 function setMapZoom(z) {
   if (!map) return;
-  map.easeTo({ zoom: Math.max(2.5, Math.min(16.5, z)), duration: 420 });
+  map.easeTo({ zoom: Math.max(MAP_MIN_ZOOM, Math.min(MAP_MAX_ZOOM, z)), duration: 420 });
 }
 
 function updateTacticalGrid() {
@@ -84,40 +87,98 @@ function updateTacticalGrid() {
   src.setData({ type: 'FeatureCollection', features });
 }
 
-function initMapLibreMap() {
-  const protocol = new pmtiles.Protocol();
-  maplibregl.addProtocol('pmtiles', protocol.tile);
+const vectorPlaceMarkers = [];
+function renderVectorPlaceLabels() {
+  if (!map || typeof VN_VECTOR_DATA === 'undefined') return;
+  while (vectorPlaceMarkers.length) {
+    const m = vectorPlaceMarkers.pop();
+    if (m) m.remove();
+  }
+  (VN_VECTOR_DATA.places.features || []).forEach(f => {
+    const [lng, lat] = f.geometry.coordinates;
+    const { name, tier } = f.properties;
+    const isSea = name.includes('BIỂN') || name.includes('QĐ.');
+    const el = document.createElement('div');
+    el.style.pointerEvents = 'none';
+    el.style.whiteSpace = 'nowrap';
+    el.style.fontFamily = "'IBM Plex Mono', monospace";
+    el.style.fontWeight = tier === 1 ? '700' : '600';
+    el.style.fontSize = isSea ? '10px' : (tier === 1 ? '10.5px' : '9px');
+    el.style.letterSpacing = isSea ? '0.12em' : '0.04em';
+    el.style.color = isSea ? 'rgba(125,211,252,0.72)' : (tier === 1 ? '#F1F5F9' : 'rgba(203,213,225,0.82)');
+    el.style.textShadow = '0 1px 3px #08090B, 0 0 6px #08090B';
+    el.textContent = name;
+    const m = new maplibregl.Marker({ element: el, anchor: 'top', offset: [0, 5] })
+      .setLngLat([lng, lat])
+      .addTo(map);
+    vectorPlaceMarkers.push(m);
+  });
+}
 
-  const pmtilesUrl = `pmtiles://${window.location.origin}/tiles/vietnam_tactical.pmtiles`;
+function initMapLibreMap() {
+  const vec = typeof VN_VECTOR_DATA !== 'undefined' ? VN_VECTOR_DATA : {
+    neighbors: { type: 'FeatureCollection', features: [] },
+    vietnamLand: { type: 'FeatureCollection', features: [] },
+    highlands: { type: 'FeatureCollection', features: [] },
+    rivers: { type: 'FeatureCollection', features: [] },
+    places: { type: 'FeatureCollection', features: [] }
+  };
 
   map = new maplibregl.Map({
     container: 'map',
-    center: [108.42, 16.12],
-    zoom: 8.4,
-    minZoom: 2.5,
-    maxZoom: 16.5,
-    attributionControl: true,
+    center: [108.25, 16.06],
+    zoom: 7.8,
+    minZoom: MAP_MIN_ZOOM,
+    maxZoom: MAP_MAX_ZOOM,
+    maxBounds: [[99.8, 7.2], [115.2, 24.0]],
+    dragRotate: false,
+    pitchWithRotate: false,
+    touchPitch: false,
+    attributionControl: false,
     style: {
       version: 8,
       sources: {
-        'vn-pmtiles': {
-          type: 'raster',
-          url: pmtilesUrl,
-          tileSize: 256
-        }
+        'vn-neighbors': { type: 'geojson', data: vec.neighbors },
+        'vn-land': { type: 'geojson', data: vec.vietnamLand },
+        'vn-highlands': { type: 'geojson', data: vec.highlands },
+        'vn-rivers': { type: 'geojson', data: vec.rivers },
+        'vn-places': { type: 'geojson', data: vec.places }
       },
       layers: [
-        { id: 'bg-sea', type: 'background', paint: { 'background-color': '#0A1018' } },
+        // 1. Nền Biển Đông sắc nét (tông sáng dịu dễ nhìn trên điện thoại)
+        { id: 'bg-sea', type: 'background', paint: { 'background-color': '#102438' } },
+        // 2. Đất liền lân cận (Lào, Campuchia, Nam TQ, Hải Nam)
+        { id: 'vec-neighbors-fill', type: 'fill', source: 'vn-neighbors', paint: { 'fill-color': '#1A2330', 'fill-opacity': 0.95 } },
+        { id: 'vec-neighbors-line', type: 'line', source: 'vn-neighbors', paint: { 'line-color': '#2E3D52', 'line-width': 1 } },
+        // 3. Lãnh thổ Việt Nam & Đảo (Vector độ phân giải vô hạn)
+        { id: 'vec-vn-fill', type: 'fill', source: 'vn-land', paint: { 'fill-color': '#243B33', 'fill-opacity': 1.0 } },
+        // 4. Địa hình núi cao & đồng bằng vector
         {
-          id: 'vn-terrain',
-          type: 'raster',
-          source: 'vn-pmtiles',
-          paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' }
+          id: 'vec-highlands-fill', type: 'fill', source: 'vn-highlands',
+          paint: {
+            'fill-color': ['match', ['get', 'elev'], 'HIGH', '#3B5741', 'MID', '#314A3B', '#2A473A'],
+            'fill-opacity': 0.65
+          }
+        },
+        // 5. Hệ thống Sông chính
+        { id: 'vec-rivers-line', type: 'line', source: 'vn-rivers', paint: { 'line-color': '#2877A8', 'line-width': 1.8, 'line-opacity': 0.85 } },
+        // 6. Đường bờ biển & Biên giới Việt Nam nổi bật
+        { id: 'vec-vn-outline', type: 'line', source: 'vn-land', paint: { 'line-color': '#6EE7B7', 'line-width': 1.8, 'line-opacity': 0.85 } },
+        // 7. Chấm tọa độ Đô thị / Cảng chiến lược
+        {
+          id: 'vec-places-dot', type: 'circle', source: 'vn-places',
+          paint: {
+            'circle-radius': ['match', ['get', 'tier'], 1, 4.2, 2, 3.0, 2.2],
+            'circle-color': '#E2E8F0',
+            'circle-stroke-width': 1.2,
+            'circle-stroke-color': '#0F172A'
+          }
         }
       ]
     }
   });
 
+  if (map.touchZoomRotate) map.touchZoomRotate.disableRotation();
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-left');
 
   map.on('load', async () => {
@@ -257,21 +318,6 @@ function initMapLibreMap() {
         'circle-stroke-color': '#08090B'
       }
     });
-    map.addLayer({
-      id: 'logistics-nodes-label', type: 'symbol', source: 'logistics-nodes',
-      layout: {
-        'text-field': ['get', 'label'],
-        'text-size': 10.5,
-        'text-offset': [0, 1.35],
-        'text-anchor': 'top',
-        'text-allow-overlap': true
-      },
-      paint: {
-        'text-color': '#F8FAFC',
-        'text-halo-color': '#08090B',
-        'text-halo-width': 1.5
-      }
-    });
 
     // 7. SRTM Measure / LOS Line & Peak Obstruction Point
     map.addLayer({
@@ -320,6 +366,7 @@ function initMapLibreMap() {
       }
     });
 
+    renderVectorPlaceLabels();
     renderStrategicBases();
     renderControlZones();
     renderALifeZones();

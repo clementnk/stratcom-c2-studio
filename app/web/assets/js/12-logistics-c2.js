@@ -700,6 +700,7 @@ function runLogisticsC2Engine(dtSec) {
 }
 
 // ==================== 5. VẼ XƯỞNG, ĐIỂM TẬP KẾT & ĐOÀN XE LÊN BẢN ĐỒ ====================
+const logisticsMapMarkers = {};
 function renderConvoysOnMap() {
   if (!map || !mapLoaded) return;
   const srcLine = map.getSource('logistics-routes');
@@ -708,23 +709,45 @@ function renderConvoysOnMap() {
 
   const lineFeats = [];
   const ptFeats = [];
+  const activeIds = new Set();
+
+  const upsertMarker = (id, lng, lat, html, onClick) => {
+    activeIds.add(id);
+    if (!logisticsMapMarkers[id]) {
+      const el = document.createElement('div');
+      el.className = 'log-node-pill';
+      el.style.cssText = 'cursor:pointer;white-space:nowrap;font-family:"IBM Plex Mono",monospace;font-size:9.5px;font-weight:700;padding:1px 5px;border-radius:3px;background:rgba(10,13,18,0.88);border:1px solid rgba(148,185,79,0.55);color:#F8FAFC;box-shadow:0 1px 4px rgba(0,0,0,0.65);';
+      el.innerHTML = html;
+      if (onClick) el.addEventListener('click', (ev) => { ev.stopPropagation(); onClick(); });
+      logisticsMapMarkers[id] = new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -7] })
+        .setLngLat([lng, lat])
+        .addTo(map);
+    } else {
+      const m = logisticsMapMarkers[id];
+      m.setLngLat([lng, lat]);
+      const el = m.getElement();
+      if (el.innerHTML !== html) el.innerHTML = html;
+    }
+  };
 
   // 1. Xưởng sản xuất
   LOG_C2.factories.forEach(f => {
     ptFeats.push({
       type: 'Feature',
-      properties: { kind: 'factory', label: `🏭 ${f.code}`, color: f.activeJob ? '#A7D15A' : '#94A3B8' },
+      properties: { kind: 'factory', color: f.activeJob ? '#A7D15A' : '#94A3B8' },
       geometry: { type: 'Point', coordinates: [f.lng, f.lat] }
     });
+    upsertMarker(f.id, f.lng, f.lat, `🏭 ${f.code}${f.activeJob ? ' ⚡' : ''}`, () => switchView('factories'));
   });
 
   // 2. Điểm Tập Kết Tiền Phương
   LOG_C2.stagingPoints.forEach(s => {
     ptFeats.push({
       type: 'Feature',
-      properties: { kind: 'staging', label: `⛺ ${s.code}`, color: '#38BDF8' },
+      properties: { kind: 'staging', color: '#38BDF8' },
       geometry: { type: 'Point', coordinates: [s.lng, s.lat] }
     });
+    upsertMarker(s.id, s.lng, s.lat, `<span style="color:#7DD3FC">⛺ ${s.code}</span>`, () => switchView('logistics'));
   });
 
   // 3. Đoàn xe / Trực thăng / Tàu vận tải đang chạy
@@ -741,9 +764,17 @@ function renderConvoysOnMap() {
     const ico = c.mode === 'HELI' ? '🚁' : (c.mode === 'SHIP' ? '🚢' : '🚚');
     ptFeats.push({
       type: 'Feature',
-      properties: { kind: 'convoy', label: `${ico} ${c.id} → ${c.targetName}`, color: tm.color },
+      properties: { kind: 'convoy', color: tm.color },
       geometry: { type: 'Point', coordinates: [c.lng, c.lat] }
     });
+    upsertMarker(c.id, c.lng, c.lat, `<span style="color:${tm.color}">${ico} ${c.id}→${c.targetName}</span>`, () => switchView('logistics'));
+  });
+
+  Object.keys(logisticsMapMarkers).forEach(id => {
+    if (!activeIds.has(id)) {
+      logisticsMapMarkers[id].remove();
+      delete logisticsMapMarkers[id];
+    }
   });
 
   srcLine.setData({ type: 'FeatureCollection', features: lineFeats });

@@ -1,7 +1,7 @@
 {
-  "name": "STRATCOM C2 STUDIO — Tác chiến Việt Nam",
-  "short_name": "STRATCOM C2",
-  "description": "Mô phỏng Chỉ huy Tác chiến C2 Offline — MapLibre GL, PMTiles, SRTM DEM, OSM Routing & Sandbox 2 phe",
+  "name": "STRATCOM LOGISTICS C2 — Tổng cục Hậu cần",
+  "short_name": "STRATCOM LOG",
+  "description": "Mô phỏng Tổng cục Hậu cần & Công nghiệp Quốc phòng — Bản đồ Vector GPU, Xưởng SX, Đặt mua & Vận tải 3 cấp",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

@@ -196,14 +196,12 @@
               WX: CLEAR • 28°C • 12K
             </button>
             <div id="hud-zoom-controls" class="flex items-center bg-black/80 border border-white/20 rounded-[2px] mono text-[9.5px] overflow-hidden">
-              <button onclick="zoomMapBy(-1.2)" class="px-1.5 py-0.5 text-slate-200 hover:bg-[#94B94F]/25 hover:text-[#A7D15A] font-bold" title="Thu nhỏ (Zoom Out)">−</button>
-              <span id="hud-zoom-val" class="px-1.5 py-0.5 text-[#A7D15A] font-bold border-x border-white/15">Z8.4</span>
-              <button onclick="zoomMapBy(1.2)" class="px-1.5 py-0.5 text-slate-200 hover:bg-[#94B94F]/25 hover:text-[#A7D15A] font-bold" title="Phóng to (Zoom In)">+</button>
-              <button onclick="setMapZoom(4.5)" class="zoom-preset-extra px-1.5 py-0.5 text-slate-400 hover:text-white border-l border-white/15" title="Toàn quốc (Z4.5)">Z4</button>
-              <button onclick="setMapZoom(7.2)" class="zoom-preset-extra px-1.5 py-0.5 text-slate-400 hover:text-white border-l border-white/10" title="Khu vực (Z7)">Z7</button>
-              <button onclick="setMapZoom(10.0)" class="px-1.5 py-0.5 text-slate-400 hover:text-white border-l border-white/10" title="Chiến trường (Z10)">Z10</button>
-              <button onclick="setMapZoom(12.8)" class="zoom-preset-extra px-1.5 py-0.5 text-slate-400 hover:text-white border-l border-white/10" title="Cận cảnh (Z13)">Z13</button>
-              <button onclick="setMapZoom(15.0)" class="px-1.5 py-0.5 text-slate-400 hover:text-white border-l border-white/10" title="Chi tiết cầu/căn cứ (Z15)">Z15</button>
+              <button onclick="zoomMapBy(-0.9)" class="px-1.5 py-0.5 text-slate-200 hover:bg-[#94B94F]/25 hover:text-[#A7D15A] font-bold" title="Thu nhỏ (Min Z4.8)">−</button>
+              <span id="hud-zoom-val" class="px-1.5 py-0.5 text-[#A7D15A] font-bold border-x border-white/15">Z7.8</span>
+              <button onclick="zoomMapBy(0.9)" class="px-1.5 py-0.5 text-slate-200 hover:bg-[#94B94F]/25 hover:text-[#A7D15A] font-bold" title="Phóng to (Max Z11.8)">+</button>
+              <button onclick="setMapZoom(5.4)" class="px-1.5 py-0.5 text-slate-300 hover:text-white border-l border-white/15" title="Toàn Việt Nam (Z5.4)">VN</button>
+              <button onclick="setMapZoom(7.8)" class="px-1.5 py-0.5 text-slate-300 hover:text-white border-l border-white/10" title="Khu vực (Z7.8)">VÙNG</button>
+              <button onclick="setMapZoom(10.2)" class="px-1.5 py-0.5 text-slate-300 hover:text-white border-l border-white/10" title="Chiến trường (Z10.2)">MẶT TRẬN</button>
             </div>
           </div>
 
@@ -939,6 +937,7 @@
 
   <!-- ==================== 8. JAVASCRIPT SIMULATION ENGINE ==================== -->
   <script src="/assets/js/01-state.js"></script>
+  <script src="/assets/js/01b-vietnam-vector.js"></script>
   <script src="/assets/js/02-map.js"></script>
   <script src="/assets/js/03-combat.js"></script>
   <script src="/assets/js/04-engine.js"></script>
