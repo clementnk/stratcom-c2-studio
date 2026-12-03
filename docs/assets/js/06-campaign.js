@@ -349,7 +349,8 @@ function switchView(view) {
     if (typeof renderDispatchView === 'function') renderDispatchView();
     if (typeof refreshDispatchDropdowns === 'function') refreshDispatchDropdowns();
   } else if (view === 'personnel') {
-    applyPersonnelFilters();
+    if (typeof renderLogisticsHRView === 'function') renderLogisticsHRView();
+    if (typeof LOG_HR !== 'undefined' && LOG_HR.activePersonnelTab === 'roster') applyPersonnelFilters();
   }
 }
 

@@ -142,6 +142,7 @@ function initMapLibreMap() {
         'vn-land': { type: 'geojson', data: vec.vietnamLand },
         'vn-highlands': { type: 'geojson', data: vec.highlands },
         'vn-rivers': { type: 'geojson', data: vec.rivers },
+        'vn-railways': { type: 'geojson', data: vec.railways || { type: 'FeatureCollection', features: [] } },
         'vn-places': { type: 'geojson', data: vec.places }
       },
       layers: [
@@ -162,6 +163,8 @@ function initMapLibreMap() {
         },
         // 5. Hệ thống Sông chính
         { id: 'vec-rivers-line', type: 'line', source: 'vn-rivers', paint: { 'line-color': '#2877A8', 'line-width': 1.8, 'line-opacity': 0.85 } },
+        // 5b. Tuyến Đường sắt Quân sự Bắc - Nam
+        { id: 'vec-railways-line', type: 'line', source: 'vn-railways', paint: { 'line-color': '#C084FC', 'line-width': 2.0, 'line-dasharray': [4, 2], 'line-opacity': 0.85 } },
         // 6. Đường bờ biển & Biên giới Việt Nam nổi bật
         { id: 'vec-vn-outline', type: 'line', source: 'vn-land', paint: { 'line-color': '#6EE7B7', 'line-width': 1.8, 'line-opacity': 0.85 } },
         // 7. Chấm tọa độ Đô thị / Cảng chiến lược

@@ -150,6 +150,27 @@ const VN_VECTOR_DATA = (() => {
     ]
   };
 
+  // 4b. Tuyến Đường sắt Bắc - Nam (Hà Nội -> Đà Nẵng -> TP.HCM)
+  const railways = {
+    type: 'FeatureCollection',
+    features: [
+      {
+        type: 'Feature',
+        properties: { name: 'Đường sắt Thống Nhất (Bắc - Nam)' },
+        geometry: {
+          type: 'LineString',
+          coordinates: [
+            [105.84, 21.03], [105.97, 20.25], [105.78, 19.81], [105.68, 18.68],
+            [106.62, 17.47], [107.10, 16.82], [107.59, 16.46], [108.15, 16.06],
+            [108.47, 15.57], [108.79, 15.12], [109.22, 13.78], [109.32, 13.10],
+            [109.19, 12.24], [108.99, 11.56], [108.10, 10.93], [106.84, 10.96],
+            [106.63, 10.82]
+          ]
+        }
+      }
+    ]
+  };
+
   // 5. Thành phố, Đô thị & Quần đảo (Vector Labels)
   const places = {
     type: 'FeatureCollection',
@@ -184,5 +205,5 @@ const VN_VECTOR_DATA = (() => {
     }))
   };
 
-  return { neighbors, vietnamLand, highlands, rivers, places };
+  return { neighbors, vietnamLand, highlands, rivers, railways, places };
 })();

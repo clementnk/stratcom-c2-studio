@@ -299,24 +299,30 @@ function resupplyUnitNow(id) {
 
 // ==================== PHÂN HỆ [LOG] KHO HẬU CẦN ====================
 function renderLogisticsTable() {
-  const cat = document.getElementById('log-cat-filter').value;
+  const catEl = document.getElementById('log-cat-filter');
+  const cat = catEl ? catEl.value : 'ALL';
   const tbody = document.getElementById('logistics-tbody');
-  document.getElementById('log-budget-val').textContent = SIM.budgetB.toLocaleString('vi-VN');
-  document.getElementById('strip-budget').textContent = SIM.budgetB.toLocaleString('vi-VN') + ' TỶ';
+  if (!tbody) return;
+  updateBudgetUI();
 
+  const depId = typeof LOG_C2 !== 'undefined' ? (LOG_C2.selectedDepotTab || 'KHO-TRUNG') : 'KHO-TRUNG';
+  const blk = typeof computeBlockadeMetrics === 'function' ? computeBlockadeMetrics() : { priceMult: 1, etaMult: 1, pct: 0 };
   const list = cat === 'ALL' ? WAREHOUSE : WAREHOUSE.filter(w => w.cat === cat);
+
   tbody.innerHTML = list.map(w => {
+    const depStock = typeof getDepotStock === 'function' ? getDepotStock(depId, w.code) : w.stock;
     const incoming = SIM.shipments.filter(s => s.code === w.code).reduce((a, b) => a + b.qty, 0);
+    const effPrice = +(w.unitCost * blk.priceMult).toFixed(2);
     return `
       <tr class="hover:bg-[#171B22]">
         <td class="p-2 border-r border-[#1E232C] mono font-bold text-[#A7D15A]">${w.code}</td>
         <td class="p-2 border-r border-[#1E232C] font-semibold text-slate-200">${w.name}</td>
         <td class="p-2 border-r border-[#1E232C] text-slate-400">${w.cat}</td>
-        <td class="p-2 border-r border-[#1E232C] text-right mono font-bold ${w.stock < 10 ? 'text-red-400' : 'text-slate-100'}">${w.stock.toLocaleString('vi-VN')}</td>
+        <td class="p-2 border-r border-[#1E232C] text-right mono font-bold ${depStock < 10 ? 'text-red-400' : 'text-slate-100'}">${depStock.toLocaleString('vi-VN')} <span class="text-[9px] text-slate-500">(${w.stock})</span></td>
         <td class="p-2 border-r border-[#1E232C] text-right mono text-teal-400">${incoming > 0 ? '+' + incoming : '0'}</td>
-        <td class="p-2 border-r border-[#1E232C] text-right mono text-slate-300">${w.unitCost}</td>
+        <td class="p-2 border-r border-[#1E232C] text-right mono ${blk.pct >= 40 ? 'text-amber-300' : 'text-slate-300'}">${effPrice}</td>
         <td class="p-2 text-center">
-          <button onclick="orderMoreStock('${w.code}')" class="r-chip text-[9.5px]">+ ĐẶT NHẬP</button>
+          <button onclick="orderMoreStock('${w.code}')" class="r-chip text-[9.5px]">+ NHẬP → ${depId.replace('KHO-', '')}</button>
         </td>
       </tr>
     `;
@@ -327,23 +333,27 @@ function renderLogisticsTable() {
 function orderMoreStock(code) {
   const w = WAREHOUSE.find(x => x.code === code);
   if (!w) return;
+  const depId = typeof LOG_C2 !== 'undefined' ? (LOG_C2.selectedDepotTab || 'KHO-TRUNG') : 'KHO-TRUNG';
+  const blk = typeof computeBlockadeMetrics === 'function' ? computeBlockadeMetrics() : { priceMult: 1, etaMult: 1, pct: 0 };
   const qty = w.cat === 'Không quân' ? 2 : (w.cat === 'Thiết giáp' ? 4 : 10);
-  const totalCost = +(qty * w.unitCost).toFixed(1);
+  const totalCost = +(qty * w.unitCost * blk.priceMult).toFixed(1);
+  const etaSec = Math.round(7200 * blk.etaMult);
   if (SIM.budgetB < totalCost) {
-    showToast(`Không đủ Ngân sách Quốc phòng (Cần ${totalCost} tỷ VNĐ).`);
+    showToast(`Không đủ Ngân sách (Cần ${totalCost} tỷ VNĐ — Phong tỏa ${blk.pct}% làm giá x${blk.priceMult}).`);
     return;
   }
   SIM.budgetB = +(SIM.budgetB - totalCost).toFixed(1);
   SIM.shipments.push({
     id: 'SHP-' + (SIM.shipments.length + 1).toString().padStart(2, '0'),
     code: w.code,
-    name: w.name,
+    name: `${w.name} → ${depId}`,
+    depotId: depId,
     qty: qty,
-    etaSec: 7200
+    etaSec: etaSec
   });
   renderLogisticsTable();
-  addC2Log(`[ĐẶT NHẬP KHO] Phê duyệt nhập ${qty} ${w.name} (-${totalCost} tỷ VNĐ, ETA 02:00:00).`);
-  showToast(`Đã đặt nhập ${qty} ${w.name}`);
+  addC2Log(`[ĐẶT NHẬP ${depId}] Nhập +${qty} ${w.name} (-${totalCost} tỷ VNĐ, ETA ${formatDuration(etaSec)}, Phong tỏa ${blk.pct}%).`);
+  showToast(`Đặt nhập +${qty} ${w.code} về ${depId}!`);
 }
 
 function renderShipmentList() {

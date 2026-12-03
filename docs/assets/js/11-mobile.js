@@ -19,7 +19,7 @@ function closeMobileDrawers() {
 }
 
 function openMobileDrawer(tab) {
-  if (tab === 'factories' || tab === 'logistics') {
+  if (tab === 'factories' || tab === 'logistics' || tab === 'personnel') {
     closeMobileDrawers();
     switchView(tab);
     updateMobileDockActive(tab);

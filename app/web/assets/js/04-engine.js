@@ -457,8 +457,12 @@ function updateShipments(dtSec) {
     const s = SIM.shipments[i];
     s.etaSec = Math.max(0, s.etaSec - dtSec * wx.supplyMult);
     if (s.etaSec === 0) {
-      const wh = WAREHOUSE.find(w => w.code === s.code);
-      if (wh) wh.stock += s.qty;
+      if (typeof addDepotStock === 'function') {
+        addDepotStock(s.depotId || 'KHO-TRUNG', s.code, s.qty);
+      } else {
+        const wh = WAREHOUSE.find(w => w.code === s.code);
+        if (wh) wh.stock += s.qty;
+      }
       addC2Log(`[NHẬP KHO] Lô ${s.id} (+${s.qty} ${s.name}) đã cập Tổng kho an toàn.`);
       SIM.shipments.splice(i, 1);
       arrived = true;
