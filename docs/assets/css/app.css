@@ -879,3 +879,256 @@ button, .r-chip, .loss-cell, .ctx-item { touch-action: manipulation; }
     max-height: 74dvh !important;
   }
 }
+
+
+/* ==================== WARM CARTOGRAPHY STAFF THEME & ZERO-OVERLAP LAYOUT (v13) ==================== */
+:root {
+  --carto-bg: #EAE3D2;
+  --carto-surface: #FAF7F0;
+  --carto-surface-2: #F1EBDD;
+  --carto-head: #E5DEC9;
+  --carto-border: #C4B89E;
+  --carto-ink: #1F2A22;
+  --carto-muted: #556157;
+  --carto-olive: #2E5233;
+  --carto-olive-dark: #233827;
+  --carto-crimson: #B91C1C;
+  --carto-amber: #B45309;
+  --carto-blue: #1E4E79;
+}
+
+body {
+  background: var(--carto-bg) !important;
+  color: var(--carto-ink) !important;
+}
+
+/* Header: Quân phục Olive Đậm hài hòa với khung bản đồ giấy */
+header {
+  background: #243127 !important;
+  border-bottom: 2px solid #4A5C4D !important;
+  color: #F4EFE3 !important;
+  gap: 6px !important;
+}
+header .text-white { color: #FAF7F0 !important; }
+header #sim-clock {
+  background: #1A241C !important;
+  border-color: #4A5C4D !important;
+  color: #E7DFC6 !important;
+}
+header .speed-btn { color: #CBD5C8 !important; }
+
+/* Status Strip: Giấy bản đồ sáng, cuộn ngang mượt không đè chữ */
+.loss-strip {
+  background: #F4EFE3 !important;
+  border-bottom: 1px solid var(--carto-border) !important;
+  color: var(--carto-ink) !important;
+}
+.loss-cell {
+  border-right: 1px solid #D5CCB8 !important;
+}
+.loss-cell:hover { background: #EAE3D2 !important; }
+.loss-cell .text-slate-500 { color: #5C675E !important; }
+.loss-cell #ls-trust-val,
+.loss-cell #ls-enemy-total,
+.loss-cell #ls-wx-label,
+.loss-strip #strip-budget { color: var(--carto-olive) !important; }
+.loss-cell #ls-dir-val { color: var(--carto-amber) !important; }
+.loss-cell #ls-conv-val { color: var(--carto-blue) !important; }
+.loss-cell #ls-mil-total { color: var(--carto-crimson) !important; }
+
+/* Main Views & Cards */
+#view-map, #view-factories, #view-logistics, #view-personnel {
+  background: var(--carto-bg) !important;
+}
+.tac-card {
+  background: var(--carto-surface) !important;
+  border: 1px solid var(--carto-border) !important;
+  border-radius: 5px !important;
+  box-shadow: 0 1px 3px rgba(31, 42, 34, 0.08) !important;
+  color: var(--carto-ink) !important;
+}
+.tac-card-head {
+  background: var(--carto-head) !important;
+  border-bottom: 1px solid var(--carto-border) !important;
+  color: #2B3B2E !important;
+  font-weight: 700 !important;
+}
+
+/* Map HUD Cards (Frosted Ivory Parchment matching NatGeo Cartography) */
+.carto-hud-card {
+  background: rgba(250, 247, 240, 0.94) !important;
+  border: 1.5px solid #B5A88F !important;
+  border-radius: 5px !important;
+  color: var(--carto-ink) !important;
+  box-shadow: 0 2px 8px rgba(31, 42, 34, 0.18) !important;
+  backdrop-filter: blur(4px);
+}
+
+/* Unified Cartographic Buttons (.r-chip) */
+.r-chip {
+  background: #F2ECE0 !important;
+  border: 1px solid #B6AA92 !important;
+  color: #223026 !important;
+  border-radius: 4px !important;
+  font-weight: 700 !important;
+  white-space: nowrap !important;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+.r-chip:hover { background: #E4DCC8 !important; color: #111813 !important; }
+.r-chip.active {
+  background: var(--carto-olive) !important;
+  border-color: #1F3B23 !important;
+  color: #FAF7F0 !important;
+}
+.r-chip.active:hover { background: #234127 !important; }
+.r-chip.warn {
+  background: #FEF3C7 !important;
+  border-color: #D97706 !important;
+  color: #92400E !important;
+}
+.r-chip.warn:hover { background: #FDE68A !important; }
+.r-chip.danger {
+  background: #FEE2E2 !important;
+  border-color: #DC2626 !important;
+  color: #991B1B !important;
+}
+.r-chip.danger:hover { background: #FECACA !important; }
+
+/* Header Buttons stay crisp against dark olive header */
+header .r-chip {
+  background: #324236 !important;
+  border-color: #546958 !important;
+  color: #F4EFE3 !important;
+}
+header .r-chip:hover { background: #3E5243 !important; }
+header .r-chip.active {
+  background: #5C8244 !important;
+  border-color: #84A968 !important;
+  color: #FFFFFF !important;
+}
+header .r-chip.warn {
+  background: #8A5A19 !important;
+  border-color: #C78D32 !important;
+  color: #FFFBEB !important;
+}
+
+/* Dropdown menu */
+.nav-dropdown-panel {
+  background: var(--carto-surface) !important;
+  border: 1.5px solid #B5A88F !important;
+  box-shadow: 0 8px 24px rgba(31, 42, 34, 0.2) !important;
+}
+.nav-dd-item { color: var(--carto-ink) !important; border-bottom: 1px solid #E5DEC9 !important; }
+.nav-dd-item:hover, .nav-dd-item.active { background: #E8E1CF !important; }
+.nav-dd-item .text-slate-100 { color: #1F2A22 !important; }
+.nav-dd-item .text-slate-500 { color: #556157 !important; }
+
+/* Remap dark inner utility backgrounds & light text inside views/modals for 100% legibility */
+main .bg-\[\#0D1015\], section .bg-\[\#0D1015\],
+main .bg-\[\#12151B\], section .bg-\[\#12151B\],
+main .bg-\[\#13161C\], section .bg-\[\#13161C\],
+main .bg-\[\#0B0D11\], section .bg-\[\#0B0D11\],
+main .bg-\[\#101318\], section .bg-\[\#101318\],
+main .bg-\[\#14171D\], section .bg-\[\#14171D\],
+main .bg-\[\#0F1216\], section .bg-\[\#0F1216\],
+main .bg-\[\#0C0E12\], section .bg-\[\#0C0E12\],
+main .bg-\[\#14171C\], section .bg-\[\#14171C\],
+.modal-card, .modal-card .bg-\[\#0D0F13\], .modal-card .bg-\[\#0C0E12\] {
+  background: var(--carto-surface-2) !important;
+  border-color: var(--carto-border) !important;
+  color: var(--carto-ink) !important;
+}
+main .border-\[\#23272F\], section .border-\[\#23272F\], .modal-card .border-\[\#23272F\] {
+  border-color: var(--carto-border) !important;
+}
+main .text-white, section .text-white, .modal-card .text-white,
+main .text-slate-100, section .text-slate-100, .modal-card .text-slate-100,
+main .text-slate-200, section .text-slate-200, .modal-card .text-slate-200 {
+  color: #1F2A22 !important;
+}
+main .text-slate-300, section .text-slate-300, .modal-card .text-slate-300 {
+  color: #36453A !important;
+}
+main .text-slate-400, section .text-slate-400, .modal-card .text-slate-400,
+main .text-slate-500, section .text-slate-500 {
+  color: #5C685F !important;
+}
+main .text-\[\#A7D15A\], section .text-\[\#A7D15A\], .modal-card .text-\[\#A7D15A\] {
+  color: #2E5233 !important;
+}
+main .text-amber-300, section .text-amber-300 { color: #B45309 !important; }
+main .text-sky-300, section .text-sky-300 { color: #1E4E79 !important; }
+main .text-teal-300, section .text-teal-300 { color: #0F766E !important; }
+main .text-red-400, section .text-red-400 { color: #B91C1C !important; }
+
+/* Inputs, Selects & Tables */
+.office-select, .office-input {
+  background: #FFFFFF !important;
+  border: 1px solid #B5A88F !important;
+  color: #1F2A22 !important;
+  border-radius: 4px !important;
+}
+table thead {
+  background: var(--carto-head) !important;
+  color: #2B3B2E !important;
+}
+table tbody tr:hover { background: #EFE8D8 !important; }
+table td, table th { border-color: #D6CEBC !important; }
+
+/* Mobile Bottom Dock: Crisp Cartographic Parchment Bar */
+#mobile-bottom-dock {
+  background: #FAF7F0 !important;
+  border-top: 1.5px solid #C4B89E !important;
+  box-shadow: 0 -2px 10px rgba(31, 42, 34, 0.12) !important;
+}
+#mobile-bottom-dock .mob-dock-btn {
+  color: #556157 !important;
+}
+#mobile-bottom-dock .mob-dock-btn.active {
+  color: var(--carto-olive) !important;
+  background: #EAE3D2 !important;
+  border-top: 2.5px solid var(--carto-olive) !important;
+  font-weight: 800 !important;
+}
+
+/* Toast Notification */
+#toast {
+  background: #243127 !important;
+  color: #FAF7F0 !important;
+  border: 1.5px solid #7E9C66 !important;
+}
+
+/* ==================== ZERO-OVERLAP RESPONSIVE RULES FOR MOBILE (360px - 900px) ==================== */
+@media (max-width: 900px) {
+  header {
+    padding-left: 6px !important;
+    padding-right: 6px !important;
+    height: 44px !important;
+  }
+  /* Ẩn dropdown trùng lặp vì thanh đáy 4 nút đã chuyển phân hệ trực tiếp */
+  #view-dropdown { display: none !important; }
+  /* Ẩn 2 tốc độ quá nhanh trên màn hình hẹp để không bao giờ tràn/chồng nút */
+  header .speed-btn[data-spd="300"],
+  header .speed-btn[data-spd="1800"] { display: none !important; }
+  header #sim-clock {
+    font-size: 9px !important;
+    padding: 0 5px !important;
+    max-width: 72px !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  /* Giữ Zoom Controls gọn gàng góc dưới phải, không đụng Legend góc dưới trái */
+  #hud-zoom-controls {
+    bottom: 40px !important;
+    right: 8px !important;
+  }
+  #map-legend-bar {
+    bottom: 8px !important;
+    left: 8px !important;
+    right: 8px !important;
+    justify-content: center !important;
+  }
+  #map-top-hud .carto-hud-card {
+    padding: 6px 8px !important;
+  }
+}

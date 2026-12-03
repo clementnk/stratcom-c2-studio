@@ -15,11 +15,11 @@
   <!-- Precompiled Tailwind v3.4.17 (rebuild: scripts/build_css.sh) -->
   <link rel="stylesheet" href="./vendor/tailwind.min.css" />
   <link rel="stylesheet" href="./vendor/maplibre-gl.css" />
-  <script src="./vendor/maplibre-gl.js?v=12"></script>
-  <script src="./vendor/pmtiles.js?v=12"></script>
+  <script src="./vendor/maplibre-gl.js?v=13"></script>
+  <script src="./vendor/pmtiles.js?v=13"></script>
 
   <link rel="stylesheet" href="./assets/css/fonts.css" />
-  <link rel="stylesheet" href="./assets/css/app.css?v=12" />
+  <link rel="stylesheet" href="./assets/css/app.css?v=13" />
 </head>
 <body class="flex flex-col h-screen w-screen overflow-hidden bg-[#08090B] text-slate-200">
 
@@ -191,38 +191,39 @@
         <!-- WEATHER VISUAL LAYER -->
         <div id="wx-map-overlay"></div>
 
-        <!-- MINIMAL WAR ROOM STAFF MAP OVERLAY -->
+        <!-- MINIMAL WAR ROOM CARTOGRAPHY OVERLAY (ZERO OVERLAP ON MOBILE & DESKTOP) -->
         <div class="hud-overlay">
-          <!-- Top-Left Intel Wave Briefing Banner & Zoom Controls -->
-          <div id="map-top-hud" class="absolute top-2 left-12 right-2 pointer-events-auto flex flex-wrap items-center justify-between gap-1.5">
-            <div class="flex flex-wrap items-center gap-1.5 bg-[#0E1117]/92 border border-[#2F3744] rounded-[4px] px-2.5 py-1.5 shadow-lg max-w-[540px]">
+          <!-- Top Intel Wave Briefing Banner -->
+          <div id="map-top-hud" class="absolute top-2 left-2 right-2 pointer-events-auto flex items-center justify-between gap-2">
+            <div class="carto-hud-card flex items-center justify-between gap-2 px-2.5 py-1.5 w-full max-w-[560px]">
               <div class="min-w-0">
-                <div id="intel-wave-title" class="mono text-[10px] font-bold text-[#A7D15A] truncate">BẢN TIN TÌNH BÁO ĐỢT #1</div>
-                <div id="intel-wave-sub" class="text-[10px] text-slate-300 truncate">Bản đồ cập nhật hướng tiến công & chiến tuyến theo từng đợt trinh sát.</div>
+                <div id="intel-wave-title" class="mono text-[10px] font-bold text-[#2E5233] truncate">BẢN TIN TÌNH BÁO ĐỢT #1</div>
+                <div id="intel-wave-sub" class="text-[10px] text-[#3E4C42] truncate">Cập nhật hướng tiến công & chiến tuyến theo từng đợt trinh sát.</div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
-                <span id="intel-next-eta" class="mono text-[9px] text-slate-400 hidden sm:inline">Đợt sau: 02:00:00</span>
-                <button onclick="captureIntelWave(true)" class="r-chip active px-2 py-0.5">📡 CẬP NHẬT</button>
+                <span id="intel-next-eta" class="mono text-[9px] text-[#6B7268] hidden md:inline">Đợt sau: 02:00:00</span>
+                <button onclick="captureIntelWave(true)" class="r-chip active px-2 py-1">📡 CẬP NHẬT</button>
               </div>
-            </div>
-
-            <div id="hud-zoom-controls" class="flex items-center bg-[#0E1117]/90 border border-[#2F3744] rounded-[4px] mono text-[9.5px] overflow-hidden shadow">
-              <button onclick="zoomMapBy(-0.9)" class="px-2 py-1 text-slate-200 hover:bg-[#94B94F]/25 hover:text-[#A7D15A] font-bold" title="Thu nhỏ">−</button>
-              <span id="hud-zoom-val" class="px-1.5 py-1 text-[#A7D15A] font-bold border-x border-white/15">Z7.8</span>
-              <button onclick="zoomMapBy(0.9)" class="px-2 py-1 text-slate-200 hover:bg-[#94B94F]/25 hover:text-[#A7D15A] font-bold" title="Phóng to">+</button>
-              <button onclick="setMapZoom(5.4)" class="px-1.5 py-1 text-slate-300 hover:text-white border-l border-white/15">VN</button>
-              <button onclick="setMapZoom(7.8)" class="px-1.5 py-1 text-slate-300 hover:text-white border-l border-white/10">VÙNG</button>
-              <button onclick="setMapZoom(10.2)" class="px-1.5 py-1 text-slate-300 hover:text-white border-l border-white/10">MẶT TRẬN</button>
             </div>
           </div>
 
+          <!-- Bottom-Right Zoom Controls (cleanly separated from top banner & bottom-left legend) -->
+          <div id="hud-zoom-controls" class="carto-hud-card absolute bottom-10 right-2 pointer-events-auto flex items-center mono text-[9.5px] overflow-hidden">
+            <button onclick="zoomMapBy(-0.9)" class="px-2 py-1 font-bold hover:bg-[#E5DEC9]" title="Thu nhỏ">−</button>
+            <span id="hud-zoom-val" class="px-1.5 py-1 font-bold text-[#2E5233] border-x border-[#CFC5B0]">Z7.8</span>
+            <button onclick="zoomMapBy(0.9)" class="px-2 py-1 font-bold hover:bg-[#E5DEC9]" title="Phóng to">+</button>
+            <button onclick="setMapZoom(5.4)" class="px-1.5 py-1 hover:bg-[#E5DEC9] border-l border-[#CFC5B0]">VN</button>
+            <button onclick="setMapZoom(7.8)" class="px-1.5 py-1 hover:bg-[#E5DEC9] border-l border-[#CFC5B0]">VÙNG</button>
+            <button onclick="setMapZoom(10.2)" class="px-1.5 py-1 hover:bg-[#E5DEC9] border-l border-[#CFC5B0]">MẶT TRẬN</button>
+          </div>
+
           <!-- Bottom-Left Clean Staff Map Legend -->
-          <div class="absolute bottom-2 left-2.5 bg-[#0E1117]/88 border border-[#2F3744] rounded-[4px] px-2.5 py-1 mono text-[9px] text-slate-200 flex flex-wrap items-center gap-x-3 gap-y-0.5 shadow">
-            <span><strong class="text-red-400">➔</strong> Địch tiến công</span>
-            <span><strong class="text-blue-400">➔</strong> Ta phản kích</span>
-            <span><strong class="text-purple-400">┅</strong> Đường sắt</span>
-            <span><strong class="text-amber-300">🏛</strong> Kho Miền</span>
-            <span id="cursor-coords" class="text-slate-400 hidden lg:inline">16.06 N 108.25 E</span>
+          <div id="map-legend-bar" class="carto-hud-card absolute bottom-2 left-2 px-2.5 py-1 mono text-[9px] flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+            <span><strong style="color:#B91C1C">➔</strong> Địch</span>
+            <span><strong style="color:#1D4ED8">➔</strong> Ta</span>
+            <span><strong style="color:#5B21B6">┅</strong> Đ.Sắt</span>
+            <span><strong style="color:#9A6B1C">🏛</strong> Kho</span>
+            <span id="cursor-coords" class="text-[#6B7268] hidden lg:inline">16.06 N 108.25 E</span>
           </div>
 
           <!-- Hidden legacy clock/mode anchors -->
@@ -995,19 +996,19 @@
   <div id="toast"></div>
 
   <!-- ==================== 8. JAVASCRIPT SIMULATION ENGINE ==================== -->
-  <script src="./assets/js/00-static-shim.js?v=12"></script>
-  <script src="./assets/js/01-state.js?v=12"></script>
-  <script src="./assets/js/01b-vietnam-vector.js?v=12"></script>
-  <script src="./assets/js/02-map.js?v=12"></script>
-  <script src="./assets/js/03-combat.js?v=12"></script>
-  <script src="./assets/js/04-engine.js?v=12"></script>
-  <script src="./assets/js/05-panels.js?v=12"></script>
-  <script src="./assets/js/06-campaign.js?v=12"></script>
-  <script src="./assets/js/08-command.js?v=12"></script>
-  <script src="./assets/js/09-units-ext.js?v=12"></script>
-  <script src="./assets/js/12-logistics-c2.js?v=12"></script>
-  <script src="./assets/js/13-logistics-hr.js?v=12"></script>
-  <script src="./assets/js/14-intel-ops-map.js?v=12"></script>
-  <script src="./assets/js/11-mobile.js?v=12"></script>
+  <script src="./assets/js/00-static-shim.js?v=13"></script>
+  <script src="./assets/js/01-state.js?v=13"></script>
+  <script src="./assets/js/01b-vietnam-vector.js?v=13"></script>
+  <script src="./assets/js/02-map.js?v=13"></script>
+  <script src="./assets/js/03-combat.js?v=13"></script>
+  <script src="./assets/js/04-engine.js?v=13"></script>
+  <script src="./assets/js/05-panels.js?v=13"></script>
+  <script src="./assets/js/06-campaign.js?v=13"></script>
+  <script src="./assets/js/08-command.js?v=13"></script>
+  <script src="./assets/js/09-units-ext.js?v=13"></script>
+  <script src="./assets/js/12-logistics-c2.js?v=13"></script>
+  <script src="./assets/js/13-logistics-hr.js?v=13"></script>
+  <script src="./assets/js/14-intel-ops-map.js?v=13"></script>
+  <script src="./assets/js/11-mobile.js?v=13"></script>
 </body>
 </html>

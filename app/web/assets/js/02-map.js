@@ -164,7 +164,6 @@ function initMapLibreMap() {
   });
 
   if (map.touchZoomRotate) map.touchZoomRotate.disableRotation();
-  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-left');
 
   map.on('load', async () => {
     mapLoaded = true;
