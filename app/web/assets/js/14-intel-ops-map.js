@@ -28,39 +28,66 @@ const AUTO_ASSIST = {
 
 const opsBlockMarkers = [];
 
-// Tạo đường cong Bezier mượt cho mũi tên hướng tiến công (giống bản đồ chiến dịch)
-function makeCurvedArrowCoords(p1, p2, bend = 0.16, steps = 16) {
+// Tạo 1 Polygon Mũi tên cong liền khối có thân thuôn đậm dần & đầu nhọn có ngạnh
+// (Giống hệt mũi tên chiến dịch Western Front 1918 & Overlord 1944 trong hình mẫu)
+function makeUnifiedCurvedArrowPolygon(p1, p2, bend = 0.22, tailHalfW = 0.022, neckHalfW = 0.044, headHalfW = 0.095, headFrac = 0.24) {
   const [lng1, lat1] = p1;
   const [lng2, lat2] = p2;
-  const mx = (lng1 + lng2) / 2;
-  const my = (lat1 + lat2) / 2;
   const dx = lng2 - lng1;
   const dy = lat2 - lat1;
+  const dist = Math.hypot(dx, dy);
+  if (dist < 0.05) return null;
+
+  // Tỉ lệ độ dày hài hòa theo chiều dài mũi tên (không quá mập khi ngắn, không quá mảnh khi dài)
+  const scale = Math.max(0.55, Math.min(1.35, dist / 0.65));
+  const tw = tailHalfW * scale;
+  const nw = neckHalfW * scale;
+  const hw = headHalfW * scale;
+
+  const mx = (lng1 + lng2) / 2;
+  const my = (lat1 + lat2) / 2;
   const cx = mx - dy * bend;
   const cy = my + dx * bend;
-  const pts = [];
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
+
+  const evalPt = (t) => {
     const u = 1 - t;
-    pts.push([
+    return [
       u * u * lng1 + 2 * u * t * cx + t * t * lng2,
       u * u * lat1 + 2 * u * t * cy + t * t * lat2
-    ]);
-  }
-  return pts;
-}
+    ];
+  };
+  const evalTan = (t) => {
+    const tx = 2 * (1 - t) * (cx - lng1) + 2 * t * (lng2 - cx);
+    const ty = 2 * (1 - t) * (cy - lat1) + 2 * t * (lat2 - cy);
+    const len = Math.hypot(tx, ty) || 1e-6;
+    return [tx / len, ty / len];
+  };
 
-// Tạo đầu mũi tên tam giác sắc nét ở cuối đường cong
-function makeArrowHeadPoly(pts, sizeDeg = 0.085) {
-  if (pts.length < 2) return null;
-  const tip = pts[pts.length - 1];
-  const prev = pts[pts.length - 2];
-  const ang = Math.atan2(tip[1] - prev[1], tip[0] - prev[0]);
-  const a1 = ang + Math.PI * 0.80;
-  const a2 = ang - Math.PI * 0.80;
-  const left = [tip[0] + Math.cos(a1) * sizeDeg, tip[1] + Math.sin(a1) * sizeDeg];
-  const right = [tip[0] + Math.cos(a2) * sizeDeg, tip[1] + Math.sin(a2) * sizeDeg];
-  return [tip, left, right, tip];
+  const steps = 18;
+  const tNeck = 1 - headFrac;
+  const leftPts = [];
+  const rightPts = [];
+
+  for (let i = 0; i <= steps; i++) {
+    const t = (i / steps) * tNeck;
+    const [px, py] = evalPt(t);
+    const [tx, ty] = evalTan(t);
+    const nx = -ty, ny = tx;
+    const w = tw + (nw - tw) * (i / steps);
+    leftPts.push([px + nx * w, py + ny * w]);
+    rightPts.push([px - nx * w, py - ny * w]);
+  }
+
+  // Hai vai ngạnh của đầu mũi tên tại tNeck (lùi nhẹ về sau tạo dáng ngạnh sắc)
+  const [neckX, neckY] = evalPt(tNeck);
+  const [ntx, nty] = evalTan(tNeck);
+  const nnx = -nty, nny = ntx;
+  const barbBack = hw * 0.18;
+  const leftBarb = [neckX - ntx * barbBack + nnx * hw, neckY - nty * barbBack + nny * hw];
+  const rightBarb = [neckX - ntx * barbBack - nnx * hw, neckY - nty * barbBack - nny * hw];
+  const tip = [lng2, lat2];
+
+  return [...leftPts, leftBarb, tip, rightBarb, ...rightPts.reverse(), leftPts[0]];
 }
 
 // Chụp Bản tin Tình báo Đợt mới từ trạng thái thực tế của mặt trận NPC
@@ -74,58 +101,51 @@ function captureIntelWave(isManual = false) {
   const friendlies = UNITS.filter(u => u.side === 'friendly' && u.hp > 0 && u.code !== 'SUP');
   const lowSupplyCnt = friendlies.filter(u => u.ammoPct < 45 || u.fuelPct < 45).length;
 
-  // 1. Tạo các mũi tên Hướng Tấn Công (Đỏ - Địch) & Phản kích / Chốt chặn (Xanh - Ta)
-  const arrowLineFeats = [];
-  const arrowHeadFeats = [];
+  const arrowPolys = [];
   const blockList = [];
 
-  // Mũi tên hướng tiến công của Địch (gom theo mũi chủ công)
-  hostiles.slice(0, 4).forEach((h, idx) => {
-    const destLng = h.target ? h.target.lng : 108.22;
-    const destLat = h.target ? h.target.lat : 16.06;
-    const dist = Math.hypot(destLng - h.lng, destLat - h.lat);
-    const endPt = dist > 0.08 ? [destLng, destLat] : [108.22, 16.06];
-    const pts = makeCurvedArrowCoords([h.lng, h.lat], endPt, idx % 2 === 0 ? 0.14 : -0.14);
-    arrowLineFeats.push({
-      type: 'Feature',
-      properties: { side: 'hostile', color: '#DC2626', width: 4.5 },
-      geometry: { type: 'LineString', coordinates: pts }
-    });
-    const head = makeArrowHeadPoly(pts, 0.085);
-    if (head) {
-      arrowHeadFeats.push({
+  // 1. Mũi tên Đỏ đậm uốn cong của Địch (chỉ lấy tối đa 3 mũi chủ công để bản đồ cực thoáng)
+  const enemyOffensives = hostiles.slice(0, 3);
+  enemyOffensives.forEach((h, idx) => {
+    const startPt = [h.lng, h.lat];
+    const endPt = [
+      h.target ? h.target.lng : (108.24 - idx * 0.05),
+      h.target ? h.target.lat : (16.12 - idx * 0.14)
+    ];
+    const poly = makeUnifiedCurvedArrowPolygon(startPt, endPt, idx % 2 === 0 ? 0.24 : -0.22, 0.022, 0.045, 0.095, 0.25);
+    if (poly) {
+      arrowPolys.push({
         type: 'Feature',
-        properties: { side: 'hostile', color: '#DC2626' },
-        geometry: { type: 'Polygon', coordinates: [head] }
+        properties: { side: 'hostile', color: '#C81E1E', stroke: '#450A0A' },
+        geometry: { type: 'Polygon', coordinates: [poly] }
       });
     }
     blockList.push({
-      side: 'hostile', lng: h.lng, lat: h.lat,
-      title: `MŨI ĐỊCH #${idx + 1}`,
-      sub: `${h.code} • HP ${h.hp}%`
+      side: 'hostile', lng: startPt[0], lat: startPt[1],
+      echelon: 'XXX',
+      title: `MŨI TIẾN CÔNG ĐỊCH #${idx + 1}`,
+      sub: `Đợt ${INTEL_MAP.waveNum} • ${h.code} (HP ${h.hp}%)`
     });
   });
 
-  // Mũi tên cơ động / phản kích của Quân Ta (gom theo cụm chủ lực)
-  friendlies.slice(0, 5).forEach((f, idx) => {
-    if (f.target && Math.hypot(f.target.lng - f.lng, f.target.lat - f.lat) > 0.06) {
-      const pts = makeCurvedArrowCoords([f.lng, f.lat], [f.target.lng, f.target.lat], idx % 2 === 0 ? -0.12 : 0.12);
-      arrowLineFeats.push({
+  // 2. Mũi tên Xanh dương / Xanh lục đậm phản kích của Quân Ta (tối đa 3 mũi chủ lực)
+  const friendlyDrives = friendlies.filter(f => f.code !== 'HQ').slice(0, 3);
+  friendlyDrives.forEach((f, idx) => {
+    const startPt = [f.lng, f.lat];
+    const endPt = f.target && Math.hypot(f.target.lng - f.lng, f.target.lat - f.lat) > 0.08
+      ? [f.target.lng, f.target.lat]
+      : [f.lng + 0.28, f.lat + (idx === 0 ? 0.10 : -0.08)];
+    const poly = makeUnifiedCurvedArrowPolygon(startPt, endPt, idx % 2 === 0 ? -0.20 : 0.20, 0.018, 0.036, 0.078, 0.24);
+    if (poly) {
+      arrowPolys.push({
         type: 'Feature',
-        properties: { side: 'friendly', color: '#2563EB', width: 3.8 },
-        geometry: { type: 'LineString', coordinates: pts }
+        properties: { side: 'friendly', color: '#1D4ED8', stroke: '#1E3A8A' },
+        geometry: { type: 'Polygon', coordinates: [poly] }
       });
-      const head = makeArrowHeadPoly(pts, 0.075);
-      if (head) {
-        arrowHeadFeats.push({
-          type: 'Feature',
-          properties: { side: 'friendly', color: '#2563EB' },
-          geometry: { type: 'Polygon', coordinates: [head] }
-        });
-      }
     }
     blockList.push({
-      side: 'friendly', lng: f.lng, lat: f.lat,
+      side: 'friendly', lng: startPt[0], lat: startPt[1],
+      echelon: f.code === 'INF' || f.code === 'ARM' ? 'XX' : 'X',
       title: f.callsign,
       sub: `HP ${f.hp}% • Đạn ${Math.round(f.ammoPct)}%`,
       warn: f.ammoPct < 45 || f.fuelPct < 45,
@@ -133,33 +153,40 @@ function captureIntelWave(isManual = false) {
     });
   });
 
-  // 2. Đường Chiến tuyến (Frontline) phân định vùng tranh chấp ven biển Đà Nẵng - Miền Trung
-  const pushShift = ((100 - avgCtrl) / 100) * 0.25;
+  // 3. Chiến tuyến & Vùng tranh chấp (Salient) kiểu bản đồ Western Front 1918
+  const pushShift = ((100 - avgCtrl) / 100) * 0.28;
   const frontlineCoords = [
-    [107.65 - pushShift * 0.4, 16.58],
-    [108.05 - pushShift * 0.5, 16.28],
-    [108.28 - pushShift * 0.8, 16.08],
-    [108.45 - pushShift * 0.6, 15.72],
-    [108.78 - pushShift * 0.4, 15.25]
+    [107.72 - pushShift * 0.4, 16.52],
+    [108.05 - pushShift * 0.6, 16.26],
+    [108.22 - pushShift * 0.9, 16.05],
+    [108.42 - pushShift * 0.7, 15.72],
+    [108.76 - pushShift * 0.4, 15.22]
   ];
-  const frontlineFeat = {
-    type: 'FeatureCollection',
-    features: [{
-      type: 'Feature',
-      properties: { color: avgCtrl >= 65 ? '#2563EB' : '#DC2626' },
-      geometry: { type: 'LineString', coordinates: frontlineCoords }
-    }]
-  };
+  const outerCoast = [
+    [108.88, 15.22],
+    [108.62, 15.72],
+    [108.38, 16.08],
+    [108.22, 16.30],
+    [107.88, 16.55]
+  ];
+  const salientPoly = [...frontlineCoords, ...outerCoast, frontlineCoords[0]];
 
-  INTEL_MAP.arrows = { lines: { type: 'FeatureCollection', features: arrowLineFeats }, heads: { type: 'FeatureCollection', features: arrowHeadFeats } };
-  INTEL_MAP.frontlines = frontlineFeat;
+  INTEL_MAP.arrows = { type: 'FeatureCollection', features: arrowPolys };
+  INTEL_MAP.frontlines = {
+    type: 'FeatureCollection',
+    features: [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: frontlineCoords } }]
+  };
+  INTEL_MAP.sectors = {
+    type: 'FeatureCollection',
+    features: [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [salientPoly] } }]
+  };
   INTEL_MAP.unitBlocks = blockList;
 
   const ts = new Date(SIM.timeMs).toTimeString().slice(0, 5);
   INTEL_MAP.headline = `BẢN TIN TÌNH BÁO ĐỢT #${INTEL_MAP.waveNum} (${ts}) — KIỂM SOÁT ${avgCtrl}%`;
   INTEL_MAP.subline = hostiles.length === 0
     ? 'Không phát hiện mũi tiến công địch — Mặt trận tạm yên, tranh thủ tích trữ kho.'
-    : `Phát hiện ${hostiles.length} mũi địch áp sát • ${friendlies.length} cụm chủ lực Ta đang cơ động${lowSupplyCnt > 0 ? ` • ⚠ ${lowSupplyCnt} đơn vị sắp cạn đạn/dầu!` : ' • Tiếp vận ổn định.'}`;
+    : `${enemyOffensives.length} mũi tiến công địch đang ép chiến tuyến • ${friendlyDrives.length} cụm chủ lực Ta phản kích${lowSupplyCnt > 0 ? ` • ⚠ ${lowSupplyCnt} đơn vị thiếu đạn/dầu` : ''}`;
 
   renderIntelOpsMap();
   updateIntelBannerUI();
@@ -169,14 +196,14 @@ function captureIntelWave(isManual = false) {
 
 function renderIntelOpsMap() {
   if (!map || !mapLoaded) return;
-  const sLine = map.getSource('ops-arrows-line');
-  const sHead = map.getSource('ops-arrows-head');
+  const sPoly = map.getSource('ops-arrows-poly');
   const sFront = map.getSource('ops-frontline');
-  if (sLine && INTEL_MAP.arrows.lines) sLine.setData(INTEL_MAP.arrows.lines);
-  if (sHead && INTEL_MAP.arrows.heads) sHead.setData(INTEL_MAP.arrows.heads);
+  const sSal = map.getSource('ops-salient');
+  if (sPoly && INTEL_MAP.arrows) sPoly.setData(INTEL_MAP.arrows);
   if (sFront && INTEL_MAP.frontlines) sFront.setData(INTEL_MAP.frontlines);
+  if (sSal && INTEL_MAP.sectors) sSal.setData(INTEL_MAP.sectors);
 
-  // Vẽ các khối NATO tinh giản (chỉ theo đợt tình báo, không nhảy loạn xạ real-time)
+  // Vẽ các hộp chú thích chiến dịch kiểu bản đồ in giấy (Image 1, 2, 4)
   while (opsBlockMarkers.length) {
     const m = opsBlockMarkers.pop();
     if (m) m.remove();
@@ -184,14 +211,27 @@ function renderIntelOpsMap() {
   INTEL_MAP.unitBlocks.forEach(b => {
     const el = document.createElement('div');
     const isHostile = b.side === 'hostile';
-    el.style.cssText = `cursor:pointer;white-space:nowrap;font-family:"IBM Plex Mono",monospace;font-size:9.5px;padding:2px 6px;border-radius:2px;box-shadow:0 2px 6px rgba(0,0,0,0.45);border:1.5px solid ${isHostile ? '#EF4444' : (b.warn ? '#F59E0B' : '#3B82F6')};background:${isHostile ? 'rgba(153,27,27,0.92)' : 'rgba(15,23,42,0.92)'};color:#FFFFFF;`;
-    el.innerHTML = `<div style="font-weight:700;line-height:1.15">${isHostile ? '⚔ ' : '🛡 '}${b.title}</div><div style="font-size:8.5px;color:${b.warn ? '#FDE047' : '#CBD5E1'}">${b.sub}</div>`;
-    if (b.unitId) {
-      el.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        selectUnit(b.unitId);
-        if (isMobileViewport()) openMobileDrawer('unit');
-      });
+    if (isHostile) {
+      // Hộp chữ nhật xám đen / đỏ kiểu Western Front 1918
+      el.style.cssText = 'cursor:default;white-space:nowrap;font-family:"IBM Plex Mono",monospace;padding:3px 7px;border-radius:2px;background:rgba(30,27,27,0.92);border-left:4px solid #DC2626;color:#F8FAFC;box-shadow:0 2px 6px rgba(0,0,0,0.4);';
+      el.innerHTML = `<div style="font-size:9.5px;font-weight:700;letter-spacing:0.03em">${b.title}</div><div style="font-size:8.5px;color:#FCA5A5">${b.sub}</div>`;
+    } else {
+      // Hộp NATO nền trắng kem viền xanh dương/xanh lá có ký hiệu cấp đơn vị XX/X kiểu Overlord 1944
+      el.style.cssText = `cursor:pointer;white-space:nowrap;font-family:"IBM Plex Mono",monospace;text-align:center;`;
+      el.innerHTML = `
+        <div style="font-size:8px;font-weight:700;color:#1E3A8A;line-height:1;margin-bottom:1px;text-shadow:0 0 3px #FFF">${b.echelon || 'XX'}</div>
+        <div style="padding:2px 6px;border-radius:2px;background:rgba(255,253,245,0.95);border:1.8px solid ${b.warn ? '#D97706' : '#1D4ED8'};color:#0F172A;box-shadow:0 2px 5px rgba(0,0,0,0.28);">
+          <div style="font-size:9.5px;font-weight:700;color:#1E3A8A">${b.title}</div>
+          <div style="font-size:8px;font-weight:600;color:${b.warn ? '#B45309' : '#334155'}">${b.sub}</div>
+        </div>
+      `;
+      if (b.unitId) {
+        el.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          selectUnit(b.unitId);
+          if (isMobileViewport()) openMobileDrawer('unit');
+        });
+      }
     }
     const m = new maplibregl.Marker({ element: el, anchor: 'center' })
       .setLngLat([b.lng, b.lat])

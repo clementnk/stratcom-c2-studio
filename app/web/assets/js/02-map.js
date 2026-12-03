@@ -146,35 +146,35 @@ function initMapLibreMap() {
         'vn-places': { type: 'geojson', data: vec.places }
       },
       layers: [
-        // 1. Bản đồ Chiến dịch (Staff War Room Style — sáng, rõ ràng, dễ nhìn ngoài trời & điện thoại)
-        { id: 'bg-sea', type: 'background', paint: { 'background-color': '#BCD6E8' } },
-        // 2. Đất liền lân cận (tông giấy bản đồ nhạt)
-        { id: 'vec-neighbors-fill', type: 'fill', source: 'vn-neighbors', paint: { 'fill-color': '#E6E1D5', 'fill-opacity': 1.0 } },
-        { id: 'vec-neighbors-line', type: 'line', source: 'vn-neighbors', paint: { 'line-color': '#B5AFA0', 'line-width': 1 } },
-        // 3. Lãnh thổ Việt Nam & Đảo (xanh olive sáng sắc nét kiểu bản đồ quân sự)
-        { id: 'vec-vn-fill', type: 'fill', source: 'vn-land', paint: { 'fill-color': '#D6E2C5', 'fill-opacity': 1.0 } },
-        // 4. Địa hình núi cao & đồng bằng vector
+        // 1. Nền Biển Đông kiểu bản đồ chiến dịch in giấy (Image 1 & 4)
+        { id: 'bg-sea', type: 'background', paint: { 'background-color': '#C6DCEB' } },
+        // 2. Đất liền lân cận (màu giấy kem nhạt ấm)
+        { id: 'vec-neighbors-fill', type: 'fill', source: 'vn-neighbors', paint: { 'fill-color': '#EAE4D5', 'fill-opacity': 1.0 } },
+        { id: 'vec-neighbors-line', type: 'line', source: 'vn-neighbors', paint: { 'line-color': '#8C8472', 'line-width': 1.2, 'line-dasharray': [4, 3] } },
+        // 3. Lãnh thổ Việt Nam & Đảo (xanh sage dịu giống bản đồ Overlord 1944)
+        { id: 'vec-vn-fill', type: 'fill', source: 'vn-land', paint: { 'fill-color': '#D8E3C6', 'fill-opacity': 1.0 } },
+        // 4. Địa hình núi cao màu nâu-kem ấm (giống nâng độ cao trong Image 2 & 4)
         {
           id: 'vec-highlands-fill', type: 'fill', source: 'vn-highlands',
           paint: {
-            'fill-color': ['match', ['get', 'elev'], 'HIGH', '#BCC9A1', 'MID', '#C9D5B2', '#DDE8CD'],
-            'fill-opacity': 0.85
+            'fill-color': ['match', ['get', 'elev'], 'HIGH', '#C7BEA0', 'MID', '#D3CEB2', '#E2EBD1'],
+            'fill-opacity': 0.78
           }
         },
-        // 5. Hệ thống Sông chính
-        { id: 'vec-rivers-line', type: 'line', source: 'vn-rivers', paint: { 'line-color': '#5B9BD5', 'line-width': 1.8, 'line-opacity': 0.9 } },
-        // 5b. Tuyến Đường sắt Quân sự Bắc - Nam
-        { id: 'vec-railways-line', type: 'line', source: 'vn-railways', paint: { 'line-color': '#6D28D9', 'line-width': 2.2, 'line-dasharray': [4, 2], 'line-opacity': 0.85 } },
-        // 6. Đường bờ biển & Biên giới Việt Nam
-        { id: 'vec-vn-outline', type: 'line', source: 'vn-land', paint: { 'line-color': '#3F5544', 'line-width': 1.8, 'line-opacity': 0.95 } },
-        // 7. Chấm tọa độ Đô thị / Cảng chiến lược
+        // 5. Hệ thống Sông chính mảnh, sắc nét
+        { id: 'vec-rivers-line', type: 'line', source: 'vn-rivers', paint: { 'line-color': '#6BA4CC', 'line-width': 1.5, 'line-opacity': 0.9 } },
+        // 5b. Tuyến Đường sắt Bắc - Nam nét gạch cổ điển
+        { id: 'vec-railways-line', type: 'line', source: 'vn-railways', paint: { 'line-color': '#5B21B6', 'line-width': 1.8, 'line-dasharray': [3, 2], 'line-opacity': 0.75 } },
+        // 6. Đường bờ biển & Biên giới Việt Nam nét đậm cổ điển
+        { id: 'vec-vn-outline', type: 'line', source: 'vn-land', paint: { 'line-color': '#3E4C3E', 'line-width': 1.8, 'line-opacity': 0.95 } },
+        // 7. Chấm đô thị tròn trắng viền đen (giống Dover/Calais/Laon/Metz trong Image 1)
         {
           id: 'vec-places-dot', type: 'circle', source: 'vn-places',
           paint: {
-            'circle-radius': ['match', ['get', 'tier'], 1, 4.2, 2, 3.0, 2.2],
-            'circle-color': '#1E293B',
-            'circle-stroke-width': 1.5,
-            'circle-stroke-color': '#FFFFFF'
+            'circle-radius': ['match', ['get', 'tier'], 1, 4.0, 2, 3.0, 2.2],
+            'circle-color': '#FFFFFF',
+            'circle-stroke-width': 1.6,
+            'circle-stroke-color': '#1E293B'
           }
         }
       ]
@@ -202,14 +202,14 @@ function initMapLibreMap() {
     map.addSource('impact-flashes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addSource('logistics-routes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addSource('logistics-nodes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addSource('ops-salient', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addSource('ops-frontline', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-    map.addSource('ops-arrows-line', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-    map.addSource('ops-arrows-head', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addSource('ops-arrows-poly', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
 
-    // 0. Crisp Resolution-Independent Tactical Graticule Grid
+    // 0. Lưới kinh vĩ tuyến mờ tinh tế (không còn lưới xanh radar rối mắt)
     map.addLayer({
       id: 'tactical-grid-line', type: 'line', source: 'tactical-grid',
-      paint: { 'line-color': '#94B94F', 'line-width': 0.7, 'line-opacity': 0.16 }
+      paint: { 'line-color': '#64748B', 'line-width': 0.5, 'line-opacity': 0.12 }
     });
 
     // 1. Control Zones
@@ -242,20 +242,14 @@ function initMapLibreMap() {
       paint: { 'line-color': ['get', 'color'], 'line-width': 1.8, 'line-dasharray': [5, 5] }
     });
 
-    // 4. OSM Road Network (Expressways / National Highways / Blocked-Flooded segments)
+    // 4. Trục đường bộ chính nét mảnh cổ điển (giống MAIN HIGHWAY trong bản đồ Overlord)
     map.addLayer({
       id: 'osm-roads-normal', type: 'line', source: 'osm-roads',
       filter: ['==', ['get', 'blocked'], false],
       paint: {
-        'line-color': [
-          'match', ['get', 'cls'],
-          'expressway', '#38BDF8',
-          'national', '#D4A74A',
-          'mountain_pass', '#A78BFA',
-          '#64748B'
-        ],
-        'line-width': ['match', ['get', 'cls'], 'expressway', 2.4, 'national', 1.8, 1.2],
-        'line-opacity': 0.72
+        'line-color': '#78716C',
+        'line-width': ['match', ['get', 'cls'], 'expressway', 1.4, 'national', 1.1, 0.8],
+        'line-opacity': 0.55
       }
     });
     map.addLayer({
@@ -325,19 +319,30 @@ function initMapLibreMap() {
       }
     });
 
-    // 6c. Bản đồ Chiến dịch theo Đợt Tình báo: Chiến tuyến & Mũi tên Tấn công / Phản kích
+    // 6c. Bản đồ Chiến dịch War Room: Vùng tranh chấp (Salient), Chiến tuyến & Mũi tên đặc uốn cong
+    map.addLayer({
+      id: 'ops-salient-fill', type: 'fill', source: 'ops-salient',
+      paint: { 'fill-color': '#DC2626', 'fill-opacity': 0.20 }
+    });
+    map.addLayer({
+      id: 'ops-salient-edge', type: 'line', source: 'ops-salient',
+      paint: { 'line-color': '#991B1B', 'line-width': 2.0, 'line-dasharray': [2, 2], 'line-opacity': 0.85 }
+    });
     map.addLayer({
       id: 'ops-frontline-line', type: 'line', source: 'ops-frontline',
-      paint: { 'line-color': ['get', 'color'], 'line-width': 3.2, 'line-dasharray': [3, 2], 'line-opacity': 0.9 }
+      paint: { 'line-color': '#1E3A5F', 'line-width': 3.4, 'line-opacity': 0.95 }
     });
     map.addLayer({
-      id: 'ops-arrows-stroke', type: 'line', source: 'ops-arrows-line',
-      layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': ['get', 'color'], 'line-width': ['get', 'width'], 'line-opacity': 0.88 }
+      id: 'ops-frontline-dots', type: 'line', source: 'ops-frontline',
+      paint: { 'line-color': '#B91C1C', 'line-width': 1.8, 'line-dasharray': [1.5, 2.5], 'line-opacity': 0.9 }
     });
     map.addLayer({
-      id: 'ops-arrows-head-fill', type: 'fill', source: 'ops-arrows-head',
-      paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.95 }
+      id: 'ops-arrows-fill', type: 'fill', source: 'ops-arrows-poly',
+      paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.86 }
+    });
+    map.addLayer({
+      id: 'ops-arrows-outline', type: 'line', source: 'ops-arrows-poly',
+      paint: { 'line-color': ['get', 'stroke'], 'line-width': 1.8, 'line-opacity': 0.95 }
     });
 
     // 7. SRTM Measure / LOS Line & Peak Obstruction Point
@@ -357,39 +362,9 @@ function initMapLibreMap() {
       }
     });
 
-    // 8. GPU-Accelerated Missile Trails, Heads & Intercept Flashes (60 FPS for 100s of missiles)
-    map.addLayer({
-      id: 'proj-trails-line', type: 'line', source: 'proj-trails',
-      paint: {
-        'line-color': ['get', 'color'],
-        'line-width': ['coalesce', ['get', 'width'], 1.6],
-        'line-dasharray': [3, 3],
-        'line-opacity': 0.8
-      }
-    });
-    map.addLayer({
-      id: 'proj-heads-circle', type: 'circle', source: 'proj-heads',
-      paint: {
-        'circle-radius': 4.5,
-        'circle-color': ['get', 'color'],
-        'circle-stroke-width': 1.4,
-        'circle-stroke-color': '#090B0E'
-      }
-    });
-    map.addLayer({
-      id: 'impact-flashes-circle', type: 'circle', source: 'impact-flashes',
-      paint: {
-        'circle-radius': ['get', 'radius'],
-        'circle-color': ['get', 'color'],
-        'circle-opacity': 0.45,
-        'circle-stroke-width': 2,
-        'circle-stroke-color': ['get', 'color']
-      }
-    });
+    // (Đã xóa hoàn toàn các lớp tên lửa đạn đạo / đường đạn / chớp nổ real-time để bản đồ chiến sự tinh gọn)
 
     renderVectorPlaceLabels();
-    renderStrategicBases();
-    renderControlZones();
     await refreshRoadsAndBridges();
     updateTacticalGrid();
     if (typeof renderConvoysOnMap === 'function') renderConvoysOnMap();
