@@ -153,11 +153,24 @@ def run_ui(url: str, ctx, stop: threading.Event) -> None:
     browser_exe = find_app_browser()
     if browser_exe:
         try:
+            launched_at = time.monotonic()
             proc = subprocess.Popen(app_browser_cmd(browser_exe, url))
 
             def _wait():
                 proc.wait()
-                log.info("App window closed (exit code %s)", proc.returncode)
+                elapsed = time.monotonic() - launched_at
+                if elapsed < 5.0:
+                    # Edge/Chrome handed off the --app window to an already-running browser/Startup Boost process
+                    # and exited immediately. Keep the backend alive and track liveness via heartbeat_watchdog.
+                    log.info(
+                        "Browser launcher exited after %.2fs (code %s — handed off to existing browser); "
+                        "keeping backend alive with heartbeat watchdog",
+                        elapsed,
+                        proc.returncode,
+                    )
+                    threading.Thread(target=heartbeat_watchdog, args=(ctx, stop), daemon=True).start()
+                    return
+                log.info("App window closed after %.1fs (exit code %s)", elapsed, proc.returncode)
                 stop.set()
 
             threading.Thread(target=_wait, daemon=True).start()
@@ -206,14 +219,47 @@ def main():
 
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
-    stop = threading.Event()
-    if not headless:
-        run_ui(url, ctx, stop)
-    try:
-        while not stop.wait(1.0):
+    if headless:
+        stop = threading.Event()
+        try:
+            while not stop.wait(1.0):
+                pass
+        except KeyboardInterrupt:
             pass
-    except KeyboardInterrupt:
-        pass
+    else:
+        native_ok = False
+        try:
+            import webview
+
+            storage_dir = data_dir / "webview_profile"
+            storage_dir.mkdir(parents=True, exist_ok=True)
+            log.info("Launching native desktop window (pywebview / WebView2)")
+            webview.create_window(
+                title=f"STRATCOM C2 STUDIO {APP_VERSION}",
+                url=url,
+                width=1600,
+                height=960,
+                min_size=(1100, 680),
+                resizable=True,
+                background_color="#08090B",
+            )
+            webview.start(
+                gui="edgechromium",
+                private_mode=False,
+                storage_path=str(storage_dir),
+            )
+            native_ok = True
+        except Exception:
+            log.exception("Native pywebview window unavailable; falling back to browser app mode")
+
+        if not native_ok:
+            stop = threading.Event()
+            run_ui(url, ctx, stop)
+            try:
+                while not stop.wait(1.0):
+                    pass
+            except KeyboardInterrupt:
+                pass
 
     log.info("Shutting down")
     server.shutdown()

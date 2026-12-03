@@ -7,17 +7,20 @@ const SIM = {
   timeMs: new Date('2026-12-01T08:00:00+07:00').getTime(),
   startMs: new Date('2026-12-01T08:00:00+07:00').getTime(),
   durationDays: 7,
-  speed: 1,
+  speed: 0,
   activeView: 'map',
-  selectedUnitId: 'u-sam1',
+  selectedUnitId: null,
   targetingMode: false,
   losMode: false,
   losFirstPoint: null,
   mapVisualMode: 'ir', // 'ir' | 'topo'
-  layers: { radar: true, roads: true, zones: true, alife: true, fow: true },
+  layers: { radar: true, roads: true, zones: true, alife: false, fow: true },
   budgetB: 12500,
-  scenarioName: 'PHÒNG THỦ TUYẾN ĐÀ NẴNG - HOÀNG SA',
-  enemyNation: 'Hải quân & Không quân Viễn chinh Phương Bắc',
+  scenarioName: 'BẢN ĐỒ TRỐNG — CHỌN KỊCH BẢN HOẶC SANDBOX',
+  enemyNation: '',
+  sandboxMode: false,
+  sandboxSide: 'friendly',
+  sandboxSpawnType: null,
   campaignEnded: false,
   campaignResult: null, // 'VICTORY' | 'DEFEAT' | null
   defeatReason: '',
@@ -445,12 +448,14 @@ function findNearestBase(lat, lng, domain) {
   return best;
 }
 
-// ==================== KIỂM TRA RANH GIỚI ĐẤT / BIỂN VIỆT NAM ====================
+// ==================== KIỂM TRA RANH GIỚI ĐẤT / BIỂN VIỆT NAM (28 ĐIỂM BỜ BIỂN CHÍNH XÁC) ====================
 const VN_COASTLINE_LNG = [
-  [21.6, 108.05], [20.8, 106.82], [19.8, 105.92], [18.5, 105.95],
-  [17.5, 106.65], [16.5, 107.68], [16.05, 108.25], [15.1, 108.92],
-  [13.8, 109.26], [12.2, 109.24], [11.0, 108.45], [10.35, 107.12],
-  [9.5, 106.55],  [8.6, 105.15]
+  [21.48, 108.08], [21.18, 107.65], [20.95, 107.18], [20.72, 107.08], [20.55, 106.72],
+  [20.00, 106.18], [19.65, 105.95], [18.80, 105.82], [18.30, 106.15], [17.85, 106.52],
+  [17.45, 106.72], [16.95, 107.20], [16.55, 107.72], [16.25, 108.15], [16.13, 108.35],
+  [15.95, 108.34], [15.55, 108.66], [15.20, 108.95], [14.55, 109.12], [13.80, 109.32],
+  [12.88, 109.47], [12.22, 109.28], [11.95, 109.26], [11.55, 109.18], [10.95, 108.35],
+  [10.35, 107.16], [9.60, 106.65],  [8.60, 105.22]
 ];
 
 function getCoastLngAtLat(lat) {
@@ -465,14 +470,24 @@ function getCoastLngAtLat(lat) {
       return lng1 + t * (lng2 - lng1);
     }
   }
-  return 108.25;
+  return 108.35;
 }
 
 function isPointAtSea(lat, lng) {
+  // Phía bắc Móng Cái (lat > 21.48) là đất liền biên giới, không phải biển
+  if (lat > 21.48) return false;
   const coastLng = getCoastLngAtLat(lat);
-  if (lng > coastLng + 0.03) return true;
-  if (lat < 10.1 && lng < 104.5) return true;
+  if (lng > coastLng + 0.05) return true;
+  // Vịnh Thái Lan phía Tây Cà Mau / Kiên Giang
+  if (lat < 10.25 && lat > 8.2 && lng < 104.55) return true;
   return false;
+}
+
+function clampPointToSea(lat, lng) {
+  const safeLat = Math.min(21.15, Math.max(8.5, lat));
+  const coastLng = getCoastLngAtLat(safeLat);
+  const safeLng = Math.max(lng, coastLng + 0.14);
+  return { lat: safeLat, lng: safeLng };
 }
 
 // Chọn điểm cơ động hợp lệ cho AI Đối phương theo đúng ranh giới Đất / Biển
@@ -495,6 +510,9 @@ function pickValidEnemyTarget(u) {
   }
   const fallbackLat = u.homeLat + (Math.random() - 0.5) * 0.25;
   const fallbackLng = u.homeLng + (Math.random() - 0.5) * 0.25;
+  if (u.domain === 'sea' || u.domain === 'sub') {
+    return clampPointToSea(fallbackLat, fallbackLng);
+  }
   return { lat: fallbackLat, lng: fallbackLng };
 }
 
@@ -514,8 +532,8 @@ const WAREHOUSE = [
   { code: 'LOG-MED',  name: 'Cơ số Vật tư Quân y & Sửa chữa',      cat: 'Hậu cần & Quân y', stock: 240,  unitCost: 0.5  }
 ];
 
-// ==================== DỮ LIỆU ĐƠN VỊ (ORBAT BAN ĐẦU) ====================
-let UNITS = [
+// ==================== DỮ LIỆU ĐƠN VỊ (MẪU KHỞI TẠO CHIẾN DỊCH — MẶC ĐỊNH BẢN ĐỒ TRỐNG) ====================
+const DEFAULT_FRIENDLY_TEMPLATE = [
   {
     id: 'u-hq305', name: 'BCH Sư đoàn Bộ binh 305 (HQ)', callsign: 'HQ-305',
     side: 'friendly', domain: 'land', code: 'HQ',
@@ -630,13 +648,11 @@ let UNITS = [
   }
 ];
 
+// Mặc định khi mở ứng dụng là bản đồ trống hoàn toàn (không có đơn vị / vùng kiểm soát sẵn)
+let UNITS = [];
+
 // ==================== VÙNG KIỂM SOÁT ĐỘNG ====================
-let CONTROL_ZONES = [
-  { id: 'cz-dn', name: 'TP. Đà Nẵng (Khu vực Phòng thủ Trọng điểm)', controlPct: 100, coords: [[16.19, 108.05], [16.16, 108.31], [15.96, 108.28], [15.95, 108.03]] },
-  { id: 'cz-db', name: 'TX. Điện Bàn & Bắc Quảng Nam',              controlPct: 92,  coords: [[15.95, 108.08], [15.96, 108.33], [15.78, 108.38], [15.79, 108.12]] },
-  { id: 'cz-st', name: 'Vùng biển Cửa ngõ Đà Nẵng - Sơn Trà',       controlPct: 86,  coords: [[16.38, 108.25], [16.38, 108.72], [15.92, 108.72], [15.92, 108.32]] },
-  { id: 'cz-hs', name: 'Vùng biển Ngoại khơi Đông Hoàng Sa',        controlPct: 42,  coords: [[16.55, 108.74], [16.55, 109.45], [15.90, 109.45], [15.90, 108.74]] }
-];
+let CONTROL_ZONES = [];
 
 const THEATER_ZONES_PRESET = {
   north: [

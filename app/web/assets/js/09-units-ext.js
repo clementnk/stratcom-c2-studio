@@ -141,19 +141,67 @@ function renderUnitSpecialtyPanel(u) {
     html += `<button onclick="fieldRepairUnitNow('${u.id}')" class="r-chip active w-full">🔧 SỬA CHỮA TẠI TRẬN ĐỊA (-30 TỶ)</button>`;
   }
   html += `<button onclick="reinforceUnitNow('${u.id}')" class="r-chip w-full">🪖 BỔ SUNG +25 TÂN BINH (SQLITE • -40 TỶ)</button>`;
+  html += `<button onclick="regroupVeteransNow('${u.id}')" class="r-chip warn w-full" title="Gom binh sĩ Tan rã & Thương binh hồi phục (giàu kinh nghiệm thực chiến) vào đơn vị này">🎖 GOM CỰU BINH TAN RÃ / HỒI PHỤC (-15 TỶ)</button>`;
+  if (u.veteranBonus > 0) {
+    html += `<div class="mono text-[9px] text-amber-300 text-center">★ CỰU BINH TÁI BIÊN CHẾ (+${Math.round(u.veteranBonus * 100)}% CHÍNH XÁC)</div>`;
+  }
   html += '</div>';
   return html;
+}
+
+async function regroupVeteransNow(unitId) {
+  const u = UNITS.find(x => x.id === unitId && x.hp > 0);
+  if (!u) return;
+  if (SIM.budgetB < 15) {
+    showToast('Ngân sách không đủ 15 Tỷ trang bị lại cho cựu binh!');
+    return;
+  }
+  try {
+    const res = await fetch('/api/soldiers/regroup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        target_unit_id: u.id,
+        target_unit_name: u.name,
+        count: 30,
+        sim_time: formatSimTime(SIM.timeMs)
+      })
+    }).then(r => r.json());
+
+    if (!res.ok || res.regrouped === 0) {
+      showToast(res.message || 'Hiện chưa có binh sĩ Tan rã hoặc Thương binh hồi phục nào để gom!');
+      return;
+    }
+    SIM.budgetB -= 15;
+    document.getElementById('strip-budget').textContent = SIM.budgetB.toLocaleString('vi-VN') + ' TỶ';
+    u.hp = Math.min(100, u.hp + 25);
+    u.veteranBonus = Math.min(0.18, (u.veteranBonus || 0) + 0.06);
+    if (u.commander) {
+      u.commander.competence = Math.min(100, u.commander.competence + 4);
+    }
+    SOLDIER_PAGE_CACHE = {};
+    SFX.ping();
+    addC2Log(`[🎖 GOM CỰU BINH THỰC CHIẾN] Đã tái biên chế ${res.regrouped} cựu binh Tan rã/Hồi phục (XP TB ${res.avg_xp}/100) vào ${u.callsign} (+25% HP, +6% chính xác hỏa lực, +4 năng lực chỉ huy)!`);
+    showToast(`Đã gom ${res.regrouped} Cựu binh (XP ${res.avg_xp}) vào ${u.callsign}!`);
+    renderAllUnitsOnMap();
+  } catch (e) {
+    showToast('Lỗi gom cựu binh SQLite: ' + e.message);
+  }
 }
 
 window.onload = async function () {
   initUnitCommanders();
   initMapLibreMap();
+  setSpeed(0);
+  const alifeBtn = document.getElementById('btn-layer-alife');
+  if (alifeBtn) alifeBtn.classList.toggle('active', SIM.layers.alife);
   requestNewPromotionBatch(true);
   await populateUnitFilterDropdown();
   await applyPersonnelFilters();
   updateWeatherUI();
   updateLossStripUI();
   renderLeftObjectives();
+  renderUnitInspector();
   try {
     const h = await fetch('/api/health').then(r => r.json());
     if (h.version) APP_VERSION_STR = h.version;

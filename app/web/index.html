@@ -2,7 +2,10 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#08090B" />
   <title>STRATCOM C2 STUDIO v9.7 — Offline Desktop (MapLibre GL + PMTiles + SRTM DEM + OSM + SQLite)</title>
 
   <!-- 100% Offline Local Assets (Zero Internet Required) -->
@@ -64,14 +67,15 @@
       <!-- Concise Mission Name -->
       <div class="hidden xl:flex items-center h-7 px-2 bg-[#13161B] border border-[#23272F] rounded-[3px] gap-1.5 mono text-[9.5px] max-w-[240px]">
         <span class="w-1.5 h-1.5 rounded-full bg-[#94B94F] shrink-0"></span>
-        <span class="text-slate-300 font-semibold truncate" id="strip-scen-name">PHÒNG THỦ TUYẾN ĐÀ NẴNG - HOÀNG SA</span>
+        <span class="text-slate-300 font-semibold truncate" id="strip-scen-name">BẢN ĐỒ TRỐNG — CHỌN KỊCH BẢN HOẶC SANDBOX</span>
       </div>
     </div>
 
     <!-- Right Strategic Actions + Clock/Speed -->
     <div class="flex items-center gap-1.5 shrink-0">
-      <div class="flex items-center gap-1">
+      <div id="desktop-header-actions" class="flex items-center gap-1">
         <button onclick="openScenarioModal()" class="r-chip">SCEN</button>
+        <button onclick="toggleSandboxMode()" id="btn-sandbox-mode" class="r-chip" style="border-color:rgba(56,189,248,0.6);color:#7DD3FC;" title="Chế độ Sandbox: Tự do đặt và điều khiển 2 phe Xanh & Đỏ">🎮 SANDBOX</button>
         <button onclick="openZombieModal()" id="btn-zombie-mode" class="r-chip bio" title="Chế độ Đại dịch Zombie / Sinh học">☣ ZOMBIE</button>
         <button onclick="openHQCommanderModal()" id="btn-hq-cmd" class="r-chip active" title="Năng lực Tư lệnh HQ & Lập phương án tác chiến tự động">TƯ LỆNH</button>
         <button onclick="openPromotionModal()" id="btn-promo-council" class="r-chip warn" title="Hội đồng Thăng Quân hàm & Thẩm định thực lực">QUÂN HÀM [<span id="promo-badge-cnt">0</span>]</button>
@@ -139,12 +143,15 @@
   <!-- ==================== 3. VIEW 1: [COP] STREAMLINED TACTICAL HUD ==================== -->
   <main id="view-map" class="flex-1 flex min-h-0 overflow-hidden p-2 gap-2 bg-[#08090B]">
     <!-- CỘT TRÁI: ASSETS + OBJECTIVES (TINH GỌN) -->
-    <aside class="w-60 flex flex-col gap-2 shrink-0 hidden md:flex min-h-0">
+    <aside id="left-sidebar" class="w-60 flex flex-col gap-2 shrink-0 hidden md:flex min-h-0">
       <!-- ASSETS (ORBAT) -->
       <div class="tac-card flex-1 flex flex-col min-h-0 overflow-hidden">
         <div class="tac-card-head">
           <span>ASSETS (ORBAT)</span>
-          <span class="text-[#94B94F]" id="orbat-summary-cnt">8F • 0M • 2H</span>
+          <div class="flex items-center gap-1.5">
+            <span class="text-[#94B94F]" id="orbat-summary-cnt">0F • 0M • 0H</span>
+            <button class="mobile-drawer-close" onclick="closeMobileDrawers()">✕</button>
+          </div>
         </div>
         <div id="orbat-tree" class="flex-1 overflow-y-auto p-1.5 space-y-1"></div>
       </div>
@@ -164,7 +171,27 @@
       <!-- BẢN ĐỒ TÁC CHIẾN + LỚP PHỦ HUD TỐI GIẢN -->
       <div class="tac-card flex-1 relative overflow-hidden min-h-0">
         <div id="map-mode-banner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-[1500] bg-[#2A0E0E]/95 text-red-200 border border-red-500/80 px-3 py-1 text-[10px] font-bold mono shadow-lg">
-          TARGET LOCK: NHẤP VÀO ĐƠN VỊ ĐỊCH TRÊN BẢN ĐỒ (ESC HỦY)
+          TARGET LOCK: NHẤP VÀO MỤC TIÊU ĐỐI PHƯƠNG TRÊN BẢN ĐỒ (ESC HỦY)
+        </div>
+
+        <!-- SANDBOX 2-SIDE SPAWN & CONTROL TOOLBAR -->
+        <div id="sandbox-toolbar" class="hidden absolute top-11 left-1/2 -translate-x-1/2 z-[1550] bg-[#0B0E14]/95 border border-sky-500/60 rounded-[4px] px-2.5 py-1.5 shadow-xl flex flex-wrap items-center gap-1.5 max-w-[94%]">
+          <span class="mono text-[9.5px] font-bold text-sky-300 pr-1 border-r border-[#23272F]">🎮 SANDBOX</span>
+          <button id="sb-side-friendly" onclick="setSandboxSide('friendly')" class="r-chip active px-2">PHE XANH</button>
+          <button id="sb-side-hostile" onclick="setSandboxSide('hostile')" class="r-chip px-2">PHE ĐỎ</button>
+          <span class="w-[1px] h-4 bg-[#23272F] mx-0.5"></span>
+          <button class="r-chip sb-spawn-btn px-1.5" data-code="HQ"  onclick="selectSandboxSpawn('HQ')">+HQ</button>
+          <button class="r-chip sb-spawn-btn px-1.5" data-code="INF" onclick="selectSandboxSpawn('INF')">+INF</button>
+          <button class="r-chip sb-spawn-btn px-1.5" data-code="ARM" onclick="selectSandboxSpawn('ARM')">+ARM</button>
+          <button class="r-chip sb-spawn-btn px-1.5" data-code="ART" onclick="selectSandboxSpawn('ART')">+ART</button>
+          <button class="r-chip sb-spawn-btn px-1.5" data-code="SAM" onclick="selectSandboxSpawn('SAM')">+SAM</button>
+          <button class="r-chip sb-spawn-btn px-1.5" data-code="AIR" onclick="selectSandboxSpawn('AIR')">+AIR</button>
+          <button class="r-chip sb-spawn-btn px-1.5" data-code="SEA" onclick="selectSandboxSpawn('SEA')">+SEA</button>
+          <button class="r-chip sb-spawn-btn px-1.5" data-code="SUB" onclick="selectSandboxSpawn('SUB')">+SUB</button>
+          <button class="r-chip sb-spawn-btn px-1.5" data-code="SUP" onclick="selectSandboxSpawn('SUP')">+LOG</button>
+          <span class="w-[1px] h-4 bg-[#23272F] mx-0.5"></span>
+          <button onclick="selectSandboxSpawn(null)" class="r-chip warn px-1.5">HỦY ĐẶT</button>
+          <button onclick="clearSandboxMap()" class="r-chip danger px-1.5">XÓA BẢN ĐỒ</button>
         </div>
 
         <div id="map" class="map-ir-mode"></div>
@@ -186,21 +213,34 @@
 
         <!-- MINIMAL TACTICAL HUD OVERLAY -->
         <div class="hud-overlay">
-          <!-- Top-Left Map Mode & Weather HUD -->
-          <div class="absolute top-2.5 left-12 pointer-events-auto flex items-center gap-1.5">
+          <!-- Top-Left Map Mode, Weather & Zoom Controls HUD -->
+          <div id="map-top-hud" class="absolute top-2.5 left-12 pointer-events-auto flex flex-wrap items-center gap-1.5">
             <button id="btn-map-style" onclick="toggleMapVisualMode()" class="px-2 py-0.5 bg-black/75 border border-white/25 hover:border-[#94B94F] text-slate-200 mono text-[9.5px] font-semibold tracking-wider rounded-[2px]">
               IR MODE
             </button>
             <button id="btn-hud-wx" onclick="openWeatherModal()" class="px-2 py-0.5 bg-black/75 border border-white/20 hover:border-[#94B94F] text-[#A7D15A] mono text-[9.5px] font-semibold tracking-wider rounded-[2px]">
               WX: CLEAR • 28°C • 12K
             </button>
+            <div id="hud-zoom-controls" class="flex items-center bg-black/80 border border-white/20 rounded-[2px] mono text-[9.5px] overflow-hidden">
+              <button onclick="zoomMapBy(-1.2)" class="px-1.5 py-0.5 text-slate-200 hover:bg-[#94B94F]/25 hover:text-[#A7D15A] font-bold" title="Thu nhỏ (Zoom Out)">−</button>
+              <span id="hud-zoom-val" class="px-1.5 py-0.5 text-[#A7D15A] font-bold border-x border-white/15">Z8.4</span>
+              <button onclick="zoomMapBy(1.2)" class="px-1.5 py-0.5 text-slate-200 hover:bg-[#94B94F]/25 hover:text-[#A7D15A] font-bold" title="Phóng to (Zoom In)">+</button>
+              <button onclick="setMapZoom(4.5)" class="zoom-preset-extra px-1.5 py-0.5 text-slate-400 hover:text-white border-l border-white/15" title="Toàn quốc (Z4.5)">Z4</button>
+              <button onclick="setMapZoom(7.2)" class="zoom-preset-extra px-1.5 py-0.5 text-slate-400 hover:text-white border-l border-white/10" title="Khu vực (Z7)">Z7</button>
+              <button onclick="setMapZoom(10.0)" class="px-1.5 py-0.5 text-slate-400 hover:text-white border-l border-white/10" title="Chiến trường (Z10)">Z10</button>
+              <button onclick="setMapZoom(12.8)" class="zoom-preset-extra px-1.5 py-0.5 text-slate-400 hover:text-white border-l border-white/10" title="Cận cảnh (Z13)">Z13</button>
+              <button onclick="setMapZoom(15.0)" class="px-1.5 py-0.5 text-slate-400 hover:text-white border-l border-white/10" title="Chi tiết cầu/căn cứ (Z15)">Z15</button>
+            </div>
           </div>
 
           <!-- Top-Right Live Clock HUD -->
-          <div class="absolute top-2.5 right-3 text-right mono">
+          <div id="map-hud-clock" class="absolute top-2.5 right-3 text-right mono">
             <div id="hud-time-big" class="text-xs font-semibold text-slate-200 tracking-wider">08:00:00</div>
             <div class="text-[8.5px] text-slate-400">UTC+7 • ATC SCOPE</div>
           </div>
+
+          <!-- Mobile One-Tap Move Button (replaces desktop right-click on touch screens) -->
+          <button id="mobile-tap-move-btn" onclick="toggleMobileMoveMode()">📍 DI CHUYỂN</button>
 
           <!-- Minimal Center Reticle -->
           <div class="hud-reticle" style="width:76px;height:60px;opacity:0.45;">
@@ -227,7 +267,7 @@
       </div>
 
       <!-- COMPACT BOTTOM CONTROL DECK -->
-      <div class="tac-card h-28 flex shrink-0 overflow-hidden">
+      <div id="bottom-control-deck" class="tac-card h-28 flex shrink-0 overflow-hidden">
         <!-- ACTIONS COLUMN -->
         <div class="w-40 border-r border-[#23272F] p-2 flex flex-col justify-center gap-1.5 shrink-0">
           <button id="btn-target-mode" onclick="toggleTargetMode()" class="r-chip active w-full">LOCK TARGET</button>
@@ -264,11 +304,14 @@
     </section>
 
     <!-- CỘT PHẢI: FULL-HEIGHT UNIT INSPECTOR (LƯỢC BỎ KHỐI COMMUNICATIONS THỪA) -->
-    <aside class="w-72 flex flex-col shrink-0 min-h-0">
+    <aside id="right-sidebar" class="w-72 flex flex-col shrink-0 min-h-0">
       <div class="tac-card flex-1 flex flex-col min-h-0 overflow-hidden">
         <div class="tac-card-head">
           <span>UNIT INSPECTOR</span>
-          <span id="insp-side-tag" class="mono text-[9px] font-bold px-1.5 py-0.5 bg-[#94B94F]/15 text-[#A7D15A] border border-[#94B94F]/40 rounded-[2px]">FRIENDLY</span>
+          <div class="flex items-center gap-1.5">
+            <span id="insp-side-tag" class="mono text-[9px] font-bold px-1.5 py-0.5 bg-[#94B94F]/15 text-[#A7D15A] border border-[#94B94F]/40 rounded-[2px]">FRIENDLY</span>
+            <button class="mobile-drawer-close" onclick="closeMobileDrawers()">✕</button>
+          </div>
         </div>
         <div id="unit-inspector" class="flex-1 overflow-y-auto p-2 space-y-2"></div>
       </div>
@@ -353,9 +396,11 @@
         <select id="per-status-filter" class="office-select" onchange="applyPersonnelFilters()">
           <option value="ALL">Tất cả Trạng thái</option>
           <option value="Sẵn sàng">Sẵn sàng chiến đấu</option>
-          <option value="CASUALTY">Tất cả Thương vong</option>
-          <option value="Thương nhẹ">Thương nhẹ</option>
+          <option value="CASUALTY">Tất cả Thương vong / Biến động</option>
+          <option value="Tan rã">Tan rã (Chờ gom cựu binh)</option>
+          <option value="Thương nhẹ">Thương nhẹ (Có thể gom)</option>
           <option value="Thương nặng">Thương nặng</option>
+          <option value="Tù binh (POW)">Tù binh (POW)</option>
           <option value="Hy sinh">Hy sinh</option>
         </select>
         <input id="per-search-input" type="text" class="office-input w-44" placeholder="Tìm tên, quê quán, xe/tàu..." oninput="applyPersonnelFilters()" />
@@ -802,6 +847,45 @@
     </div>
   </div>
 
+  <!-- MOBILE OPS MENU SHEET (iPhone 13 / Honor Play) -->
+  <div id="mobile-ops-sheet">
+    <div class="flex items-center justify-between mb-2">
+      <span class="mono text-[10px] font-bold uppercase text-[#A7D15A]">BẢNG TÁC CHIẾN SỞ CHỈ HUY</span>
+      <button class="mobile-drawer-close" onclick="closeMobileDrawers()">✕</button>
+    </div>
+    <div class="grid grid-cols-2 gap-1.5">
+      <button onclick="closeMobileDrawers(); openScenarioModal()" class="r-chip active">⚔ KỊCH BẢN (SCEN)</button>
+      <button onclick="closeMobileDrawers(); toggleSandboxMode()" class="r-chip" style="border-color:#38BDF8;color:#7DD3FC;">🎮 SANDBOX (2 PHE)</button>
+      <button onclick="closeMobileDrawers(); openZombieModal()" class="r-chip bio">☣ ĐẠI DỊCH ZOMBIE</button>
+      <button onclick="closeMobileDrawers(); openHQCommanderModal()" class="r-chip active">★ TƯ LỆNH HQ-AI</button>
+      <button onclick="closeMobileDrawers(); openPromotionModal()" class="r-chip warn">🎖 QUÂN HÀM</button>
+      <button onclick="closeMobileDrawers(); openForgenModal()" class="r-chip">+ FORGEN ĐƠN VỊ</button>
+      <button onclick="closeMobileDrawers(); openHQReqModal()" class="r-chip warn">📨 CÔNG ĐIỆN HQ</button>
+      <button onclick="closeMobileDrawers(); openObjectivesModal()" class="r-chip">🎯 MỤC TIÊU (OBJ)</button>
+      <button onclick="closeMobileDrawers(); openSaveModal()" class="r-chip">💾 LƯU / TẢI SQLITE</button>
+      <button onclick="toggleAudioMute()" class="r-chip">🔊 BẬT/TẮT ÂM THANH</button>
+    </div>
+  </div>
+
+  <!-- MOBILE THUMB NAVIGATION DOCK (iPhone 13 390x844 / Honor Play 360x780) -->
+  <nav id="mobile-bottom-dock">
+    <button class="mob-dock-btn active" data-tab="map" onclick="openMobileDrawer('map')">
+      <span class="mob-ico">🗺</span><span>BẢN ĐỒ</span>
+    </button>
+    <button class="mob-dock-btn" data-tab="orbat" onclick="openMobileDrawer('orbat')">
+      <span class="mob-ico">📋</span><span>ORBAT</span>
+    </button>
+    <button class="mob-dock-btn" data-tab="unit" onclick="openMobileDrawer('unit')">
+      <span class="mob-ico">🎯</span><span>ĐƠN VỊ</span>
+    </button>
+    <button class="mob-dock-btn" data-tab="ctrl" onclick="openMobileDrawer('ctrl')">
+      <span class="mob-ico">⚙</span><span>ĐIỀU KHIỂN</span>
+    </button>
+    <button class="mob-dock-btn" data-tab="ops" onclick="openMobileDrawer('ops')">
+      <span class="mob-ico">☰</span><span>TÁC CHIẾN</span>
+    </button>
+  </nav>
+
   <!-- Toast Thông báo -->
   <div id="toast"></div>
 
@@ -815,5 +899,7 @@
   <script src="/assets/js/07-zombie.js"></script>
   <script src="/assets/js/08-command.js"></script>
   <script src="/assets/js/09-units-ext.js"></script>
+  <script src="/assets/js/10-sandbox.js"></script>
+  <script src="/assets/js/11-mobile.js"></script>
 </body>
 </html>

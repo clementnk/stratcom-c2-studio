@@ -148,15 +148,42 @@ function updateUnitsMotionAndPrep(dtSec) {
           addC2Log(`[TIẾP LIỆU & BẢO DƯỠNG] ${u.callsign} đã hạ cánh an toàn, nạp đầy vũ khí/nhiên liệu${repaired > 0 ? ' và sửa chữa +' + repaired + '% HP' : ''}.`);
         } else {
           u.status = 'Đã chiếm lĩnh vị trí / Trực chiến';
-          if (u.side === 'hostile') {
+          if (u.side === 'hostile' && !SIM.sandboxMode) {
             u.target = pickValidEnemyTarget(u);
           }
         }
         needsRefresh = true;
       } else {
         const ratio = stepKm / distKm;
-        u.lat += (u.target.lat - u.lat) * ratio;
-        u.lng += (u.target.lng - u.lng) * ratio;
+        let nextLat = u.lat + (u.target.lat - u.lat) * ratio;
+        let nextLng = u.lng + (u.target.lng - u.lng) * ratio;
+
+        // Chống tuyệt đối tàu chiến / tàu ngầm chạy cắt qua bán đảo hoặc đất liền!
+        if ((u.domain === 'sea' || u.domain === 'sub') && !isPointAtSea(nextLat, nextLng)) {
+          const dLat = nextLat - u.lat;
+          const dLng = nextLng - u.lng;
+          let steered = false;
+          for (const deg of [35, -35, 70, -70, 105, -105]) {
+            const rad = deg * Math.PI / 180;
+            const cLat = u.lat + (dLat * Math.cos(rad) - dLng * Math.sin(rad));
+            const cLng = u.lng + (dLat * Math.sin(rad) + dLng * Math.cos(rad));
+            if (isPointAtSea(cLat, cLng)) {
+              nextLat = cLat;
+              nextLng = cLng;
+              steered = true;
+              break;
+            }
+          }
+          if (!steered) {
+            const safe = clampPointToSea(u.lat, u.lng);
+            nextLat = safe.lat;
+            nextLng = safe.lng;
+            u.target = null;
+            u.status = 'Đã dừng ngoài khơi tránh cạn bờ';
+          }
+        }
+        u.lat = nextLat;
+        u.lng = nextLng;
       }
     }
   });
@@ -274,7 +301,8 @@ function runSensorAndCombatEngine(dtSec) {
     const mslLabel = getWeaponLabelForUnit(u, tgt);
     const cmdAccBonus = u.commander ? (0.85 + (u.commander.competence / 100) * 0.28) : 1.0;
     const ewAccMult = (isUnitJammed(u) || isUnitJammed(tgt)) ? 0.62 : 1.0;
-    const willHit = Math.random() <= Math.min(0.98, wx.accMult * cmdAccBonus * ewAccMult);
+    const vetAccBonus = 1.0 + (u.veteranBonus || 0);
+    const willHit = Math.random() <= Math.min(0.98, wx.accMult * cmdAccBonus * ewAccMult * vetAccBonus);
     const baseDmg = (u.code === 'SAM' ? 38 : 22) + Math.floor(Math.random() * 18);
     const dmg = Math.max(8, Math.round(baseDmg * wx.accMult));
 
@@ -314,8 +342,13 @@ function recordCombatCasualties(attacker, victim, destroyed) {
     });
     flashLossCell('loss-cell-enemy');
   } else {
-    // Ánh xạ & lưu bền vững thương vong vào CSDL SQLite
-    const casCount = destroyed ? 5 : 2;
+    // Ánh xạ & lưu bền vững thương vong thực tế theo hoàn cảnh trận đánh vào CSDL SQLite
+    const casCount = destroyed
+      ? (victim.domain === 'sea' || victim.domain === 'sub' ? 35 : (victim.domain === 'air' ? 2 : 24))
+      : (victim.domain === 'sea' || victim.domain === 'sub' ? 6 : 3);
+    const atkDistKm = (attacker && typeof attacker.lat === 'number')
+      ? haversineKm(attacker.lat, attacker.lng, victim.lat, victim.lng)
+      : 45;
     fetch('/api/soldiers/casualty', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -325,7 +358,11 @@ function recordCombatCasualties(attacker, victim, destroyed) {
         count: casCount,
         sim_time: formatSimTime(SIM.timeMs),
         coords: `${victim.lat.toFixed(3)}N, ${victim.lng.toFixed(3)}E`,
-        agent: `Hỏa lực từ ${attacker.callsign}`
+        agent: `Hỏa lực từ ${attacker.callsign}`,
+        destroyed: !!destroyed,
+        domain: victim.domain || 'land',
+        attacker_dist_km: atkDistKm,
+        sub_deep: victim.domain === 'sub' && victim.depthLayer === 'DEEP'
       })
     })
       .then(r => r.json())
@@ -335,6 +372,16 @@ function recordCombatCasualties(attacker, victim, destroyed) {
         SIM.losses.milLight += (res.light || 0);
         SOLDIER_PAGE_CACHE = {};
         updateLossStripUI();
+        if (destroyed) {
+          addC2Log(
+            `[BÁO CÁO TỔN THẤT ${victim.callsign}] Tỷ lệ sống sót ${res.survival_pct}%: ` +
+            `${res.kia} Hy sinh • ${res.heavy + res.light} Bị thương • ${res.dispersed} Tan rã rút về tuyến sau • ${res.pow} Tù binh (POW).`
+          );
+        }
+        if (SIM.activeView === 'personnel') {
+          applyPersonnelFilters();
+          if (CURRENT_SHEET === 'summary') renderSummarySheet();
+        }
       })
       .catch(() => {});
     flashLossCell('loss-cell-mil');

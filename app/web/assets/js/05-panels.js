@@ -58,6 +58,7 @@ function renderLeftObjectives() {
 
 function selectUnit(id) {
   SIM.selectedUnitId = id;
+  if (typeof updateMobileMoveButton === 'function') updateMobileMoveButton();
   renderAllUnitsOnMap();
 }
 
@@ -114,7 +115,62 @@ function renderUnitInspector() {
   const box = document.getElementById('unit-inspector');
   const tag = document.getElementById('insp-side-tag');
   const u = UNITS.find(x => x.id === SIM.selectedUnitId && x.hp > 0) || UNITS.find(x => x.hp > 0);
-  if (!u) return;
+  if (!u) {
+    if (tag) {
+      tag.textContent = 'STANDBY';
+      tag.className = 'mono text-[9px] font-bold px-1.5 py-0.5 bg-slate-700/30 text-slate-400 border border-slate-600/50 rounded-[2px]';
+    }
+    setHTMLIfChanged(box, `
+      <div class="border border-[#23272F] bg-[#12151B] p-3 rounded-[3px] text-center space-y-2.5">
+        <div class="mono text-[10px] font-bold text-[#A7D15A] uppercase">BẢN ĐỒ TRỐNG • CHỜ TRIỂN KHAI</div>
+        <div class="text-[11px] text-slate-400 leading-relaxed">
+          Chưa có đơn vị nào trên bản đồ. Hãy chọn chế độ để bắt đầu:
+        </div>
+        <div class="space-y-1.5 pt-1">
+          <button onclick="openScenarioModal()" class="r-chip active w-full">⚔ KHỞI TẠO KỊCH BẢN (SCEN)</button>
+          <button onclick="toggleSandboxMode(true)" class="r-chip w-full" style="border-color:#38BDF8;color:#7DD3FC;">🎮 CHẾ ĐỘ SANDBOX (2 PHE)</button>
+          <button onclick="openZombieModal()" class="r-chip bio w-full">☣ CHẾ ĐỘ ĐẠI DỊCH ZOMBIE</button>
+        </div>
+      </div>
+    `);
+    return;
+  }
+
+  // Trong chế độ SANDBOX: Phe Địch (Đỏ) hiển thị tối giản — chỉ cần di chuyển, set target và xóa!
+  if (SIM.sandboxMode && u.side === 'hostile') {
+    tag.textContent = 'OPFOR (SANDBOX)';
+    tag.className = 'mono text-[9px] font-bold px-1.5 py-0.5 bg-red-500/20 text-red-400 border border-red-500/50 rounded-[2px]';
+    const lockedTgt = u.attackTargetId ? UNITS.find(x => x.id === u.attackTargetId && x.hp > 0) : null;
+    setHTMLIfChanged(box, `
+      <div class="border border-red-500/45 bg-[#1B1114] p-2.5 rounded-[3px] space-y-1">
+        <div class="flex items-center justify-between mono">
+          <span class="text-xs font-bold text-red-300">${u.callsign}</span>
+          <span class="text-[10px] font-bold text-red-400">HP ${u.hp}%</span>
+        </div>
+        <div class="text-[10.5px] text-slate-300">${u.name}</div>
+        <div class="mono text-[9.5px] text-slate-400">${u.code} • ${u.domain.toUpperCase()} • TẦM ${u.weaponRangeKm}KM</div>
+      </div>
+      ${lockedTgt ? `
+        <div class="border border-red-500/60 bg-red-500/15 p-2 rounded-[3px] flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="mono text-[9px] font-bold text-red-300">MỤC TIÊU ĐANG KHÓA</div>
+            <div class="text-[11px] font-bold text-white truncate">${lockedTgt.callsign}</div>
+          </div>
+          <button onclick="clearAttackTarget('${u.id}')" class="r-chip danger">HỦY</button>
+        </div>
+      ` : ''}
+      <div class="border border-[#23272F] bg-[#12151B] p-2 rounded-[3px] space-y-1.5">
+        <div class="mono text-[9px] font-bold text-slate-400 uppercase">ĐIỀU KHIỂN PHE ĐỎ (SANDBOX)</div>
+        <button onclick="toggleTargetMode()" class="r-chip danger w-full">🎯 SET TARGET (NHẤP ĐƠN VỊ XANH)</button>
+        <div class="text-[10px] text-slate-400">• Chuột phải lên bản đồ để di chuyển / tiến công.</div>
+        <div class="grid grid-cols-2 gap-1.5 pt-1">
+          <button onclick="holdUnitPosition('${u.id}')" class="r-chip warn">⏸ HOLD POS</button>
+          <button onclick="deleteSandboxUnit('${u.id}')" class="r-chip danger">🗑 XÓA ĐƠN VỊ</button>
+        </div>
+      </div>
+    `);
+    return;
+  }
 
   if (u.side === 'hostile') {
     tag.textContent = 'HOSTILE';
@@ -430,14 +486,18 @@ async function fetchAndRenderSoldierWindow(startIdx) {
     rowsBox.innerHTML = items.map(s => {
       const rowCls = s.status === 'Hy sinh' ? 'row-kia' : (s.status !== 'Sẵn sàng' ? 'row-wia' : '');
       const selCls = s.stt === SELECTED_SOLDIER_ID ? 'selected' : '';
-      const stColor = s.status === 'Sẵn sàng' ? 'text-[#A7D15A]' : (s.status === 'Hy sinh' ? 'text-slate-500 font-bold' : 'text-red-400 font-bold');
+      const stColor = s.status === 'Sẵn sàng' ? 'text-[#A7D15A]'
+        : (s.status === 'Hy sinh' ? 'text-slate-500 font-bold'
+        : (s.status === 'Tan rã' ? 'text-[#FCD34D] font-bold'
+        : (s.status === 'Tù binh (POW)' ? 'text-orange-400 font-bold' : 'text-red-400 font-bold')));
+      const vetTag = s.veteranXp > 0 ? ` <span class="mono text-[9px] text-amber-300">[XP ${s.veteranXp}]</span>` : '';
       return `
         <div class="excel-row ${rowCls} ${selCls}" onclick="selectSoldier(${s.stt})">
           <div class="text-center font-bold ${s.fav ? 'text-[#D4A74A]' : 'text-slate-600'}" onclick="event.stopPropagation(); toggleSoldierFav(${s.stt})">★</div>
           <div class="mono text-slate-500">${s.stt}</div>
           <div>${s.unitName}</div>
           <div class="text-slate-300">${s.role}</div>
-          <div class="font-semibold text-slate-100">${s.fullName}</div>
+          <div class="font-semibold text-slate-100">${s.fullName}${vetTag}</div>
           <div>${s.gender}</div>
           <div class="mono">${s.birthYear}</div>
           <div>${s.hometown}</div>
@@ -819,11 +879,17 @@ function generateRandomScenario() {
   regenerateCampaignCast('SCENARIO');
   ALIFE_ZONES.forEach(az => { az.mobilized = false; });
 
-  // 2. Dựng lại Vùng kiểm soát đúng tại chiến trường
+  // 2. Dựng lại Vùng kiểm soát đúng tại chiến trường & thoát chế độ Sandbox nếu đang bật
+  if (SIM.sandboxMode && typeof toggleSandboxMode === 'function') toggleSandboxMode(false);
+  SIM.layers.alife = true;
   CONTROL_ZONES = JSON.parse(JSON.stringify(THEATER_ZONES_PRESET[th]));
   // 3. Dọn địch/DQTV cũ, dọn tên lửa đang bay & tái bố trí chủ lực Quân Ta đúng chiến trường
   clearAllProjectiles();
   UNITS = UNITS.filter(u => u.side === 'friendly');
+  if (UNITS.length === 0) {
+    UNITS = JSON.parse(JSON.stringify(DEFAULT_FRIENDLY_TEMPLATE.filter(u => u.side === 'friendly')));
+  }
+  setSpeed(1);
   const layout = THEATER_FRIENDLY_LAYOUTS[th] || THEATER_FRIENDLY_LAYOUTS.central;
   const hqPos = layout.positions['u-hq305'];
   UNITS.forEach(u => {
@@ -857,10 +923,12 @@ function generateRandomScenario() {
     let elat = tp.enemySpawn[0] + (Math.random() - 0.5) * 0.45;
     let elng = tp.enemySpawn[1] + (Math.random() - 0.5) * 0.45;
 
-    if (domain === 'sea' && !isPointAtSea(elat, elng)) {
-      elng += 0.85;
+    if (domain === 'sea' || domain === 'sub') {
+      const safeSea = clampPointToSea(elat, elng);
+      elat = safeSea.lat;
+      elng = safeSea.lng;
     } else if (domain === 'land' && isPointAtSea(elat, elng)) {
-      elng -= 0.75;
+      elng = getCoastLngAtLat(elat) - 0.25;
     }
 
     const newHostile = {

@@ -147,8 +147,14 @@ function startZombieOutbreak() {
   };
   ALIFE_ZONES.forEach(az => { az.infectedPct = 5; az.mobilized = false; });
 
-  // Remove old hostiles and keep friendly forces
+  // Remove old hostiles and keep/restore friendly forces
+  if (SIM.sandboxMode && typeof toggleSandboxMode === 'function') toggleSandboxMode(false);
+  SIM.layers.alife = true;
   UNITS = UNITS.filter(u => u.side !== 'hostile');
+  if (UNITS.length === 0) {
+    UNITS = JSON.parse(JSON.stringify(DEFAULT_FRIENDLY_TEMPLATE.filter(u => u.side === 'friendly')));
+  }
+  setSpeed(1);
   // Position friendly ground units near the outbreak theater if not central
   if (theater === 'north') {
     const coords = [[21.028, 105.835], [21.105, 105.825], [20.99, 105.92], [21.05, 105.78], [21.397, 106.266], [21.01, 105.86]];

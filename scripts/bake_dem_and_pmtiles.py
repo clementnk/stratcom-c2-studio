@@ -172,14 +172,14 @@ def render_tactical_tile(elev: np.ndarray, pixel_size_m: float) -> bytes:
     Renders a crisp dark-tactical military IR/Topo shaded relief PNG tile from real SRTM elevation data.
     """
     h, w = elev.shape
-    # Compute hillshade (NW light azimuth 315 deg, altitude 42 deg)
+    # Compute hillshade (NW light azimuth 315 deg, altitude 45 deg)
     dy, dx = np.gradient(elev, pixel_size_m)
-    slope = np.arctan(np.hypot(dx, dy) * 2.4)
+    slope = np.arctan(np.hypot(dx, dy) * 2.2)
     aspect = np.arctan2(-dx, dy)
     az = math.radians(315.0)
-    alt = math.radians(42.0)
+    alt = math.radians(45.0)
     shade = np.sin(alt) * np.cos(slope) + np.cos(alt) * np.sin(slope) * np.cos(az - aspect)
-    shade = np.clip(shade, 0.25, 1.25)
+    shade = np.clip(shade * 1.15, 0.55, 1.35)
 
     r = np.zeros((h, w), dtype=np.float32)
     g = np.zeros((h, w), dtype=np.float32)
@@ -188,45 +188,44 @@ def render_tactical_tile(elev: np.ndarray, pixel_size_m: float) -> bytes:
     is_sea = elev <= 0.5
     is_land = ~is_sea
 
-    # Bathymetry (dark tactical navy-slate)
+    # Bathymetry (clear, bright tactical navy-blue so sea vs land is unmistakably legible)
     depth = np.clip(-elev, 0.0, 4500.0)
     t_sea = np.clip(depth / 3200.0, 0.0, 1.0)
-    r[is_sea] = 10.0 + (1.0 - t_sea[is_sea]) * 10.0
-    g[is_sea] = 16.0 + (1.0 - t_sea[is_sea]) * 16.0
-    b[is_sea] = 24.0 + (1.0 - t_sea[is_sea]) * 20.0
+    r[is_sea] = 24.0 + (1.0 - t_sea[is_sea]) * 30.0
+    g[is_sea] = 52.0 + (1.0 - t_sea[is_sea]) * 48.0
+    b[is_sea] = 86.0 + (1.0 - t_sea[is_sea]) * 58.0
 
-    # Land hypsometric dark tactical olive-charcoal ramp
+    # Land hypsometric bright tactical green -> olive-tan -> mountain highland ramp
     e_land = np.clip(elev, 0.0, 3200.0)
-    # 0..200m coastal plains, 200..800m hills, 800..3000m mountains
     t_low = np.clip(e_land / 300.0, 0.0, 1.0)
-    t_high = np.clip((e_land - 300.0) / 1600.0, 0.0, 1.0)
+    t_high = np.clip((e_land - 300.0) / 1500.0, 0.0, 1.0)
 
-    lr = 26.0 + t_low * 14.0 + t_high * 38.0
-    lg = 34.0 + t_low * 18.0 + t_high * 28.0
-    lb = 24.0 + t_low * 8.0 + t_high * 18.0
+    lr = 62.0 + t_low * 46.0 + t_high * 76.0
+    lg = 92.0 + t_low * 34.0 + t_high * 46.0
+    lb = 58.0 + t_low * 22.0 + t_high * 58.0
 
     r[is_land] = lr[is_land] * shade[is_land]
     g[is_land] = lg[is_land] * shade[is_land]
     b[is_land] = lb[is_land] * shade[is_land]
 
-    # Coastline crisp highlight (where land borders sea)
+    # Coastline crisp bright highlight (where land borders sea)
     sea_pad = np.pad(is_sea, 1, mode="edge")
     coast = is_land & (
         sea_pad[:-2, 1:-1] | sea_pad[2:, 1:-1] | sea_pad[1:-1, :-2] | sea_pad[1:-1, 2:]
     )
-    r[coast] = 92.0
-    g[coast] = 128.0
-    b[coast] = 82.0
+    r[coast] = 178.0
+    g[coast] = 232.0
+    b[coast] = 152.0
 
-    # Subtle 250m elevation contour lines on land
+    # Clear 250m elevation contour lines on land
     contour_band = np.floor(e_land / 250.0)
     cb_pad = np.pad(contour_band, 1, mode="edge")
     contour = is_land & (e_land > 50.0) & (
         (contour_band != cb_pad[:-2, 1:-1]) | (contour_band != cb_pad[1:-1, :-2])
     )
-    r[contour] = np.minimum(255.0, r[contour] + 18.0)
-    g[contour] = np.minimum(255.0, g[contour] + 24.0)
-    b[contour] = np.minimum(255.0, b[contour] + 14.0)
+    r[contour] = np.minimum(255.0, r[contour] + 28.0)
+    g[contour] = np.minimum(255.0, g[contour] + 34.0)
+    b[contour] = np.minimum(255.0, b[contour] + 22.0)
 
     rgb = np.stack([np.clip(r, 0, 255), np.clip(g, 0, 255), np.clip(b, 0, 255)], axis=-1).astype(np.uint8)
     img = Image.fromarray(rgb, mode="RGB")
@@ -273,30 +272,52 @@ def main():
     np.savez_compressed(str(npz_path), **save_dict)
     print(f"[DEM] Saved {npz_path.name} ({npz_path.stat().st_size / 1024:.1f} KB)")
 
-    # Helper to sample mosaic at any (z, x, y) tile
+    # Helper to sample best-available mosaic at any (z, x, y) tile with smooth bilinear interpolation
     def get_tile_elev(z: int, x: int, y: int) -> np.ndarray:
         if z in by_z and (x, y) in by_z[z]:
             return by_z[z][(x, y)]
-        # Sample from z6 mosaic
-        x0, y0, m6 = mosaics[6]
-        mh, mw = m6.shape
-        scale = 2.0 ** (6 - z)
-        # Pixel coordinates in z6 mosaic
-        px0 = (x * scale - x0) * 256.0
-        py0 = (y * scale - y0) * 256.0
-        xs_idx = np.clip(np.linspace(px0, px0 + scale * 256.0, 256, endpoint=False), 0, mw - 1).astype(np.int32)
-        ys_idx = np.clip(np.linspace(py0, py0 + scale * 256.0, 256, endpoint=False), 0, mh - 1).astype(np.int32)
-        return m6[np.ix_(ys_idx, xs_idx)]
+        # Prefer highest-res mosaic that covers this tile (check z7, then z6)
+        for src_z in (7, 6):
+            if src_z not in mosaics:
+                continue
+            x0, y0, m = mosaics[src_z]
+            mh, mw = m.shape
+            scale = 2.0 ** (src_z - z)
+            px0 = (x * scale - x0) * 256.0
+            py0 = (y * scale - y0) * 256.0
+            px1 = px0 + scale * 256.0
+            py1 = py0 + scale * 256.0
+            if src_z == 7 and (px0 < 0 or py0 < 0 or px1 > mw or py1 > mh):
+                continue
+            # Bilinear interpolation (zero blocky nearest-neighbor artifacts!)
+            xs = np.clip(np.linspace(px0, px1, 256, endpoint=False), 0, mw - 1.001)
+            ys = np.clip(np.linspace(py0, py1, 256, endpoint=False), 0, mh - 1.001)
+            ix = xs.astype(np.int32)
+            iy = ys.astype(np.int32)
+            fx = (xs - ix)[None, :]
+            fy = (ys - iy)[:, None]
+            v00 = m[np.ix_(iy, ix)]
+            v10 = m[np.ix_(iy, ix + 1)]
+            v01 = m[np.ix_(iy + 1, ix)]
+            v11 = m[np.ix_(iy + 1, ix + 1)]
+            return (
+                v00 * (1.0 - fx) * (1.0 - fy)
+                + v10 * fx * (1.0 - fy)
+                + v01 * (1.0 - fx) * fy
+                + v11 * fx * fy
+            )
+        return np.zeros((256, 256), dtype=np.float32)
 
-    # Generate PMTiles v3 raster pyramid for z=4, 5, 6, 7 covering Vietnam & East Sea
+    # Generate high-res PMTiles v3 raster pyramid: z=3 (wide zoom-out) through z=9 (sharp tactical zoom-in!)
     pm_tiles: List[Tuple[int, int, int, bytes]] = []
-    # z6 coverage is x in [50..52], y in [27..30]
     tile_ranges = {
+        3: (range(6, 7), range(3, 4)),
         4: (range(12, 14), range(6, 8)),
         5: (range(25, 27), range(13, 16)),
         6: (range(50, 53), range(27, 31)),
         7: (range(100, 105), range(55, 62)),
     }
+    seen_zxy = set()
     for z, (xr, yr) in tile_ranges.items():
         pixel_m = 156543.03 * math.cos(math.radians(16.0)) / (2.0**z)
         for x in xr:
@@ -304,6 +325,39 @@ def main():
                 arr = get_tile_elev(z, x, y)
                 png_bytes = render_tactical_tile(arr, pixel_m)
                 pm_tiles.append((z, x, y, png_bytes))
+                seen_zxy.add((z, x, y))
+
+    # Add ALL real high-res z=8 and z=9 SRTM tiles directly for razor-sharp tactical zoom!
+    for z in (8, 9):
+        if z not in by_z:
+            continue
+        pixel_m = 156543.03 * math.cos(math.radians(16.0)) / (2.0**z)
+        for (x, y), arr in sorted(by_z[z].items()):
+            if (z, x, y) in seen_zxy:
+                continue
+            png_bytes = render_tactical_tile(arr, pixel_m)
+            pm_tiles.append((z, x, y, png_bytes))
+            seen_zxy.add((z, x, y))
+
+    # Also synthesize smooth z=10 tiles (4x256=512px per z9 tile) for ultra-sharp Da Nang/Hanoi/HCMC close-up!
+    if 9 in by_z:
+        pixel_m10 = 156543.03 * math.cos(math.radians(16.0)) / (2.0**10)
+        for (x9, y9), arr9 in sorted(by_z[9].items()):
+            # Upsample 256x256 -> 512x512 smoothly with bilinear interpolation
+            ys = np.clip(np.linspace(0, 255, 512), 0, 254.999)
+            xs = np.clip(np.linspace(0, 255, 512), 0, 254.999)
+            ix, iy = xs.astype(np.int32), ys.astype(np.int32)
+            fx, fy = (xs - ix)[None, :], (ys - iy)[:, None]
+            up = (
+                arr9[np.ix_(iy, ix)] * (1 - fx) * (1 - fy)
+                + arr9[np.ix_(iy, ix + 1)] * fx * (1 - fy)
+                + arr9[np.ix_(iy + 1, ix)] * (1 - fx) * fy
+                + arr9[np.ix_(iy + 1, ix + 1)] * fx * fy
+            )
+            for dx in (0, 1):
+                for dy in (0, 1):
+                    sub = up[dy * 256 : (dy + 1) * 256, dx * 256 : (dx + 1) * 256]
+                    pm_tiles.append((10, x9 * 2 + dx, y9 * 2 + dy, render_tactical_tile(sub, pixel_m10)))
 
     pm_path = DATA / "vietnam_tactical.pmtiles"
     write_pmtiles_v3(pm_path, pm_tiles, bounds=(101.25, 5.6, 118.125, 27.0))

@@ -4,7 +4,7 @@
 
 // ==================== ĐÁNH GIÁ ĐIỀU KIỆN THẮNG / THUA ĐA CHIỀU ====================
 function evaluateCampaignObjectives() {
-  if (SIM.campaignEnded) return;
+  if (SIM.campaignEnded || SIM.sandboxMode || UNITS.length === 0) return;
   const avgControl = Math.round(CONTROL_ZONES.reduce((a, b) => a + b.controlPct, 0) / Math.max(1, CONTROL_ZONES.length));
   const hostilesAlive = UNITS.filter(u => u.side === 'hostile' && u.hp > 0).length;
   const coreFriendlyAlive = UNITS.filter(u => u.side === 'friendly' && u.code !== 'SUP' && u.hp > 0).length;
@@ -458,5 +458,6 @@ document.addEventListener('keydown', (e) => {
     hideContextMenu();
     if (SIM.targetingMode) toggleTargetMode(false);
     if (SIM.losMode) toggleLosTool();
+    if (SIM.sandboxSpawnType && typeof selectSandboxSpawn === 'function') selectSandboxSpawn(null);
   }
 });

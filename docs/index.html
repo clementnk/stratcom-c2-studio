@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#08090B" />
+  <meta name="apple-mobile-web-app-title" content="STRATCOM C2" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icon-180.png" />
+  <title>STRATCOM C2 STUDIO v9.7 — Offline Desktop (MapLibre GL + PMTiles + SRTM DEM + OSM + SQLite)</title>
+
+  <!-- 100% Offline Local Assets (Zero Internet Required) -->
+  <!-- Precompiled Tailwind v3.4.17 (rebuild: scripts/build_css.sh) -->
+  <link rel="stylesheet" href="./vendor/tailwind.min.css" />
+  <link rel="stylesheet" href="./vendor/maplibre-gl.css" />
+  <script src="./vendor/maplibre-gl.js"></script>
+  <script src="./vendor/pmtiles.js"></script>
+
+  <link rel="stylesheet" href="./assets/css/fonts.css" />
+  <link rel="stylesheet" href="./assets/css/app.css" />
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden bg-[#08090B] text-slate-200">
+
+  <!-- ==================== 1. TOP TACTICAL HEADER (STREAMLINED) ==================== -->
+  <header class="h-11 bg-[#0E1013] text-slate-200 flex items-center justify-between px-2.5 border-b border-[#23272F] shrink-0 gap-2">
+    <!-- Left Brand & View Switcher -->
+    <div class="flex items-center gap-2 min-w-0">
+      <div class="flex items-center gap-2 pr-2 border-r border-[#23272F] shrink-0">
+        <span class="font-bold tracking-tight text-sm text-white">STRATCOM</span>
+        <span class="mono text-[9px] text-[#94B94F] hidden sm:inline">v9.7 • OFFLINE EXE</span>
+      </div>
+
+      <!-- DROPDOWN CHỌN PHÂN HỆ -->
+      <div class="nav-dropdown min-w-0" id="view-dropdown">
+        <button onclick="toggleViewDropdown()" class="h-7 px-2.5 bg-[#15181E] hover:bg-[#1D2129] border border-[#2F3540] text-slate-200 mono text-[10px] font-semibold flex items-center gap-1.5 rounded-[3px] max-w-[230px]">
+          <span class="w-1.5 h-1.5 rounded-full bg-[#94B94F] shrink-0"></span>
+          <span id="cur-view-label" class="truncate">[COP] BẢN ĐỒ 2D</span>
+          <span class="text-[9px] text-slate-500 shrink-0">▼</span>
+        </button>
+        <div id="view-dropdown-panel" class="nav-dropdown-panel">
+          <div class="px-3 py-1.5 bg-[#0E1013] border-b border-[#23272F] mono text-[9.5px] font-bold uppercase tracking-wider text-slate-500">
+            Chọn Phân hệ Sở chỉ huy
+          </div>
+          <button class="nav-dd-item active" data-view="map" onclick="switchView('map')">
+            <div>
+              <div class="font-bold text-[11px] mono text-slate-100">[COP] Bản đồ 2D</div>
+              <div class="text-[10px] text-slate-500">IR/Topo HUD, CO2, CMO, Radar & Khóa mục tiêu</div>
+            </div>
+            <span class="mono text-[10px] text-slate-500">F1</span>
+          </button>
+          <button class="nav-dd-item" data-view="logistics" onclick="switchView('logistics')">
+            <div>
+              <div class="font-bold text-[11px] mono text-slate-100">[LOG] Kho hậu cần</div>
+              <div class="text-[10px] text-slate-500">Tồn kho, đặt nhập ETA & Ngân sách Quốc phòng</div>
+            </div>
+            <span class="mono text-[10px] text-slate-500">F2</span>
+          </button>
+          <button class="nav-dd-item" data-view="personnel" onclick="switchView('personnel')">
+            <div>
+              <div class="font-bold text-[11px] mono text-slate-100">[PER] Quản lý nhân sự</div>
+              <div class="text-[10px] text-slate-500">Cuộn ảo 28.000 chiến sĩ & Phiếu Báo cáo Quân y</div>
+            </div>
+            <span class="mono text-[10px] text-slate-500">F3</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Concise Mission Name -->
+      <div class="hidden xl:flex items-center h-7 px-2 bg-[#13161B] border border-[#23272F] rounded-[3px] gap-1.5 mono text-[9.5px] max-w-[240px]">
+        <span class="w-1.5 h-1.5 rounded-full bg-[#94B94F] shrink-0"></span>
+        <span class="text-slate-300 font-semibold truncate" id="strip-scen-name">BẢN ĐỒ TRỐNG — CHỌN KỊCH BẢN HOẶC SANDBOX</span>
+      </div>
+    </div>
+
+    <!-- Right Strategic Actions + Clock/Speed -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <div id="desktop-header-actions" class="flex items-center gap-1">
+        <button onclick="openScenarioModal()" class="r-chip">SCEN</button>
+        <button onclick="toggleSandboxMode()" id="btn-sandbox-mode" class="r-chip" style="border-color:rgba(56,189,248,0.6);color:#7DD3FC;" title="Chế độ Sandbox: Tự do đặt và điều khiển 2 phe Xanh & Đỏ">🎮 SANDBOX</button>
+        <button onclick="openZombieModal()" id="btn-zombie-mode" class="r-chip bio" title="Chế độ Đại dịch Zombie / Sinh học">☣ ZOMBIE</button>
+        <button onclick="openHQCommanderModal()" id="btn-hq-cmd" class="r-chip active" title="Năng lực Tư lệnh HQ & Lập phương án tác chiến tự động">TƯ LỆNH</button>
+        <button onclick="openPromotionModal()" id="btn-promo-council" class="r-chip warn" title="Hội đồng Thăng Quân hàm & Thẩm định thực lực">QUÂN HÀM [<span id="promo-badge-cnt">0</span>]</button>
+        <button onclick="openForgenModal()" class="r-chip">FORGEN</button>
+        <button onclick="openHQReqModal()" id="btn-hq-req" class="r-chip warn">HQ [<span id="hq-req-count">1</span>]</button>
+        <button onclick="openObjectivesModal()" class="r-chip">OBJ</button>
+        <button onclick="openSaveModal()" class="r-chip">SAVE</button>
+        <button onclick="toggleAudioMute()" id="btn-sfx-toggle" class="r-chip active" title="Bật/Tắt tín hiệu âm thanh Radar">SFX ON</button>
+        <button onclick="openExportModal()" class="r-chip active">JSON</button>
+      </div>
+
+      <div class="h-7 px-2 bg-[#0A0C0F] border border-[#252A33] mono text-[10px] font-semibold text-[#A7D15A] flex items-center rounded-[3px]" id="sim-clock">01/12/2026 08:00:00</div>
+      <div class="flex items-center bg-[#14171D] border border-[#252A33] p-0.5 gap-0.5 rounded-[3px]">
+        <button class="speed-btn px-1.5 py-0.5 text-[9.5px] mono font-bold text-slate-400 hover:text-white" data-spd="0" onclick="setSpeed(0)">||</button>
+        <button class="speed-btn px-1.5 py-0.5 text-[9.5px] mono font-bold bg-[#94B94F]/20 text-[#A7D15A] border border-[#94B94F]/50 rounded-[2px]" data-spd="1" onclick="setSpeed(1)">1x</button>
+        <button class="speed-btn px-1.5 py-0.5 text-[9.5px] mono font-bold text-slate-400 hover:text-white" data-spd="60" onclick="setSpeed(60)">60x</button>
+        <button class="speed-btn px-1.5 py-0.5 text-[9.5px] mono font-bold text-slate-400 hover:text-white" data-spd="300" onclick="setSpeed(300)">300x</button>
+        <button class="speed-btn px-1.5 py-0.5 text-[9.5px] mono font-bold text-slate-400 hover:text-white" data-spd="1800" onclick="setSpeed(1800)">1800x</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== 2. COMPACT LOSS & BUDGET STRIP ==================== -->
+  <div class="loss-strip shrink-0">
+    <div id="loss-cell-civ" class="loss-cell" onclick="openCivLossModal()" title="Xem báo cáo thiệt hại dân sự">
+      <span class="mono text-[9px] uppercase text-slate-500 font-bold">DÂN SỰ</span>
+      <span class="mono text-[11px] font-bold text-[#D4A74A]" id="ls-civ-total">0</span>
+      <span class="mono text-[9px] text-slate-500 hidden lg:inline" id="ls-civ-sub">(0/0)</span>
+    </div>
+    <div id="loss-cell-mil" class="loss-cell" onclick="jumpToCasualtiesSheet()" title="Mở danh sách thương vong quân nhân">
+      <span class="mono text-[9px] uppercase text-slate-500 font-bold">BINH SĨ</span>
+      <span class="mono text-[11px] font-bold text-[#EF4444]" id="ls-mil-total">0</span>
+      <span class="mono text-[9px] text-slate-500 hidden lg:inline" id="ls-mil-sub">(0/0/0)</span>
+    </div>
+    <div id="loss-cell-veh" class="loss-cell" onclick="openVehLossModal()" title="Xem sổ phương tiện tổn thất">
+      <span class="mono text-[9px] uppercase text-slate-500 font-bold">KHÍ TÀI</span>
+      <span class="mono text-[11px] font-bold text-orange-400" id="ls-veh-total">0</span>
+      <span class="mono text-[9px] text-slate-500 hidden lg:inline" id="ls-veh-sub">(0/0/0)</span>
+    </div>
+    <div id="loss-cell-enemy" class="loss-cell" onclick="openEnemyBdaModal()" title="Xem BDA đối phương">
+      <span class="mono text-[9px] uppercase text-slate-500 font-bold">ĐỊCH BDA</span>
+      <span class="mono text-[11px] font-bold text-[#94B94F]" id="ls-enemy-total">0</span>
+      <span class="mono text-[9px] text-slate-500 hidden lg:inline" id="ls-enemy-sub">(0/0/0)</span>
+    </div>
+    <div id="loss-cell-loot" class="loss-cell" onclick="openLootModal()" title="Kho chiến lợi phẩm thu giữ">
+      <span class="mono text-[9px] uppercase text-slate-500 font-bold">LOOT</span>
+      <span class="mono text-[11px] font-bold text-teal-400" id="ls-loot-total">0</span>
+      <span class="mono text-[9px] text-slate-500 hidden lg:inline" id="ls-loot-sub">(0/0)</span>
+    </div>
+    <div id="loss-cell-bio" class="loss-cell hidden" onclick="openZombieModal()" title="Trạng thái Đại dịch Zombie & Tỷ lệ Lây nhiễm">
+      <span class="mono text-[9px] uppercase text-purple-400 font-bold">☣ ZOMBIE</span>
+      <span class="mono text-[11px] font-bold text-[#C084FC]" id="ls-bio-inf">0%</span>
+      <span class="mono text-[9px] text-purple-300/80 hidden lg:inline" id="ls-bio-sub">(0 Ổ • 0 Bầy)</span>
+    </div>
+    <div id="loss-cell-wx" class="loss-cell"  onclick="openWeatherModal()" title="Mở Trung tâm Khí tượng & Cảnh báo Thiên tai">
+      <span class="mono text-[9px] uppercase text-slate-500 font-bold">KHÍ TƯỢNG</span>
+      <span class="mono text-[10.5px] font-bold text-[#A7D15A]" id="ls-wx-label">QUANG ĐÃNG</span>
+      <span class="mono text-[9px] text-slate-500 hidden xl:inline" id="ls-wx-sub">(28°C • 12K)</span>
+    </div>
+    <div class="ml-auto px-3 py-1 flex items-center gap-2 text-[9.5px] mono whitespace-nowrap">
+      <span class="text-slate-500">NGÂN SÁCH: <strong class="text-[#94B94F]" id="strip-budget">12.500 TỶ</strong></span>
+    </div>
+  </div>
+
+  <!-- ==================== 3. VIEW 1: [COP] STREAMLINED TACTICAL HUD ==================== -->
+  <main id="view-map" class="flex-1 flex min-h-0 overflow-hidden p-2 gap-2 bg-[#08090B]">
+    <!-- CỘT TRÁI: ASSETS + OBJECTIVES (TINH GỌN) -->
+    <aside id="left-sidebar" class="w-60 flex flex-col gap-2 shrink-0 hidden md:flex min-h-0">
+      <!-- ASSETS (ORBAT) -->
+      <div class="tac-card flex-1 flex flex-col min-h-0 overflow-hidden">
+        <div class="tac-card-head">
+          <span>ASSETS (ORBAT)</span>
+          <div class="flex items-center gap-1.5">
+            <span class="text-[#94B94F]" id="orbat-summary-cnt">0F • 0M • 0H</span>
+            <button class="mobile-drawer-close" onclick="closeMobileDrawers()">✕</button>
+          </div>
+        </div>
+        <div id="orbat-tree" class="flex-1 overflow-y-auto p-1.5 space-y-1"></div>
+      </div>
+
+      <!-- OBJECTIVES CHECKLIST -->
+      <div class="tac-card shrink-0">
+        <div class="tac-card-head">
+          <span>OBJECTIVES</span>
+          <button onclick="openObjectivesModal()" class="text-[9px] text-slate-400 hover:text-white">DETAIL</button>
+        </div>
+        <div id="left-objectives-box" class="p-2 space-y-1.5 mono text-[9.5px]"></div>
+      </div>
+    </aside>
+
+    <!-- CỘT GIỮA: DARK ATC MAP + COMPACT CONTROL DECK -->
+    <section class="flex-1 flex flex-col min-w-0 gap-2 min-h-0">
+      <!-- BẢN ĐỒ TÁC CHIẾN + LỚP PHỦ HUD TỐI GIẢN -->
+      <div class="tac-card flex-1 relative overflow-hidden min-h-0">
+        <div id="map-mode-banner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-[1500] bg-[#2A0E0E]/95 text-red-200 border border-red-500/80 px-3 py-1 text-[10px] font-bold mono shadow-lg">
+          TARGET LOCK: NHẤP VÀO MỤC TIÊU ĐỐI PHƯƠNG TRÊN BẢN ĐỒ (ESC HỦY)
+        </div>
+
+        <!-- SANDBOX 2-SIDE SPAWN & CONTROL TOOLBAR -->
+        <div id="sandbox-toolbar" class="hidden absolute top-11 left-1/2 -translate-x-1/2 z-[1550] bg-[#0B0E14]/95 border border-sky-500/60 rounded-[4px] px-2.5 py-1.5 shadow-xl flex flex-wrap items-center gap-1.5 max-w-[94%]">
+          <span class="mono text-[9.5px] font-bold text-sky-300 pr-1 border-r border-[#23272F]">🎮 SANDBOX</span>
+          <button id="sb-side-friendly" onclick="setSandboxSide('friendly')" class="r-chip active px-2">PHE XANH</button>
+          <button id="sb-side-hostile" onclick="setSandboxSide('hostile')" class="r-chip px-2">PHE ĐỎ</button>
+          <span class="w-[1px] h-4 bg-[#23272F] mx-0.5"></span>
+          <button class="r-chip sb-spawn-btn px-1.5" data-code="HQ"  onclick="selectSandboxSpawn('HQ')">+HQ</button>
+          <button class="r-chip sb-spawn-btn px-1.5" data-code="INF" onclick="selectSandboxSpawn('INF')">+INF</button>
+          <button class="r-chip sb-spawn-btn px-1.5" data-code="ARM" onclick="selectSandboxSpawn('ARM')">+ARM</button>
+          <button class="r-chip sb-spawn-btn px-1.5" data-code="ART" onclick="selectSandboxSpawn('ART')">+ART</button>
+          <button class="r-chip sb-spawn-btn px-1.5" data-code="SAM" onclick="selectSandboxSpawn('SAM')">+SAM</button>
+          <button class="r-chip sb-spawn-btn px-1.5" data-code="AIR" onclick="selectSandboxSpawn('AIR')">+AIR</button>
+          <button class="r-chip sb-spawn-btn px-1.5" data-code="SEA" onclick="selectSandboxSpawn('SEA')">+SEA</button>
+          <button class="r-chip sb-spawn-btn px-1.5" data-code="SUB" onclick="selectSandboxSpawn('SUB')">+SUB</button>
+          <button class="r-chip sb-spawn-btn px-1.5" data-code="SUP" onclick="selectSandboxSpawn('SUP')">+LOG</button>
+          <span class="w-[1px] h-4 bg-[#23272F] mx-0.5"></span>
+          <button onclick="selectSandboxSpawn(null)" class="r-chip warn px-1.5">HỦY ĐẶT</button>
+          <button onclick="clearSandboxMap()" class="r-chip danger px-1.5">XÓA BẢN ĐỒ</button>
+        </div>
+
+        <div id="map" class="map-ir-mode"></div>
+
+        <!-- SRTM DEM LOS ELEVATION PROFILE HUD -->
+        <div id="los-profile-panel">
+          <div class="px-2.5 py-1.5 bg-[#0D1015] border-b border-[#23272F] flex items-center justify-between mono text-[9.5px]">
+            <span class="font-bold text-[#A7D15A]" id="los-prof-title">SRTM DEM — MẶT CẮT ĐỊA HÌNH / LOS</span>
+            <button onclick="closeLosProfile()" class="text-slate-400 hover:text-white font-bold px-1">✕</button>
+          </div>
+          <div class="p-2 space-y-1.5">
+            <div id="los-prof-summary" class="mono text-[9.5px] text-slate-300 flex flex-wrap justify-between gap-1"></div>
+            <svg id="los-prof-svg" viewBox="0 0 360 95" class="w-full h-24 bg-[#07090C] border border-[#1E232C] rounded-[2px]"></svg>
+          </div>
+        </div>
+
+        <!-- WEATHER VISUAL LAYER -->
+        <div id="wx-map-overlay"></div>
+
+        <!-- MINIMAL TACTICAL HUD OVERLAY -->
+        <div class="hud-overlay">
+          <!-- Top-Left Map Mode, Weather & Zoom Controls HUD -->
+          <div id="map-top-hud" class="absolute top-2.5 left-12 pointer-events-auto flex flex-wrap items-center gap-1.5">
+            <button id="btn-map-style" onclick="toggleMapVisualMode()" class="px-2 py-0.5 bg-black/75 border border-white/25 hover:border-[#94B94F] text-slate-200 mono text-[9.5px] font-semibold tracking-wider rounded-[2px]">
+              IR MODE
+            </button>
+            <button id="btn-hud-wx" onclick="openWeatherModal()" class="px-2 py-0.5 bg-black/75 border border-white/20 hover:border-[#94B94F] text-[#A7D15A] mono text-[9.5px] font-semibold tracking-wider rounded-[2px]">
+              WX: CLEAR • 28°C • 12K
+            </button>
+            <div id="hud-zoom-controls" class="flex items-center bg-black/80 border border-white/20 rounded-[2px] mono text-[9.5px] overflow-hidden">
+              <button onclick="zoomMapBy(-1.2)" class="px-1.5 py-0.5 text-slate-200 hover:bg-[#94B94F]/25 hover:text-[#A7D15A] font-bold" title="Thu nhỏ (Zoom Out)">−</button>
+              <span id="hud-zoom-val" class="px-1.5 py-0.5 text-[#A7D15A] font-bold border-x border-white/15">Z8.4</span>
+              <button onclick="zoomMapBy(1.2)" class="px-1.5 py-0.5 text-slate-200 hover:bg-[#94B94F]/25 hover:text-[#A7D15A] font-bold" title="Phóng to (Zoom In)">+</button>
+              <button onclick="setMapZoom(4.5)" class="zoom-preset-extra px-1.5 py-0.5 text-slate-400 hover:text-white border-l border-white/15" title="Toàn quốc (Z4.5)">Z4</button>
+              <button onclick="setMapZoom(7.2)" class="zoom-preset-extra px-1.5 py-0.5 text-slate-400 hover:text-white border-l border-white/10" title="Khu vực (Z7)">Z7</button>
+              <button onclick="setMapZoom(10.0)" class="px-1.5 py-0.5 text-slate-400 hover:text-white border-l border-white/10" title="Chiến trường (Z10)">Z10</button>
+              <button onclick="setMapZoom(12.8)" class="zoom-preset-extra px-1.5 py-0.5 text-slate-400 hover:text-white border-l border-white/10" title="Cận cảnh (Z13)">Z13</button>
+              <button onclick="setMapZoom(15.0)" class="px-1.5 py-0.5 text-slate-400 hover:text-white border-l border-white/10" title="Chi tiết cầu/căn cứ (Z15)">Z15</button>
+            </div>
+          </div>
+
+          <!-- Top-Right Live Clock HUD -->
+          <div id="map-hud-clock" class="absolute top-2.5 right-3 text-right mono">
+            <div id="hud-time-big" class="text-xs font-semibold text-slate-200 tracking-wider">08:00:00</div>
+            <div class="text-[8.5px] text-slate-400">UTC+7 • ATC SCOPE</div>
+          </div>
+
+          <!-- Mobile One-Tap Move Button (replaces desktop right-click on touch screens) -->
+          <button id="mobile-tap-move-btn" onclick="toggleMobileMoveMode()">📍 DI CHUYỂN</button>
+
+          <!-- Minimal Center Reticle -->
+          <div class="hud-reticle" style="width:76px;height:60px;opacity:0.45;">
+            <div class="hud-corner hud-tl"></div>
+            <div class="hud-corner hud-tr"></div>
+            <div class="hud-corner hud-bl"></div>
+            <div class="hud-corner hud-br"></div>
+            <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-3.5 h-3.5">
+              <div class="absolute top-1/2 left-0 right-0 h-[1px] bg-[#94B94F]"></div>
+              <div class="absolute left-1/2 top-0 bottom-0 w-[1px] bg-[#94B94F]"></div>
+            </div>
+          </div>
+
+          <!-- Bottom-Left Coordinates -->
+          <div class="absolute bottom-2 left-3 mono">
+            <div id="cursor-coords" class="text-[9.5px] text-slate-300 font-semibold bg-black/55 px-1.5 py-0.5 rounded-[2px]">16.0430 N   108.1990 E   | Z:9</div>
+          </div>
+
+          <!-- Bottom-Right Mode -->
+          <div class="absolute bottom-2 right-3 mono text-right">
+            <div id="hud-mode-label" class="text-[10px] font-bold text-[#94B94F] tracking-wider bg-black/55 px-1.5 py-0.5 rounded-[2px]">TRACK</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- COMPACT BOTTOM CONTROL DECK -->
+      <div id="bottom-control-deck" class="tac-card h-28 flex shrink-0 overflow-hidden">
+        <!-- ACTIONS COLUMN -->
+        <div class="w-40 border-r border-[#23272F] p-2 flex flex-col justify-center gap-1.5 shrink-0">
+          <button id="btn-target-mode" onclick="toggleTargetMode()" class="r-chip active w-full">LOCK TARGET</button>
+          <button id="btn-los-tool" onclick="toggleLosTool()" class="r-chip w-full">MEASURE / LOS</button>
+          <button onclick="simulateSkirmish()" class="r-chip danger w-full">SKIRMISH</button>
+        </div>
+
+        <!-- LAYERS & THEATER COLUMN -->
+        <div class="w-48 border-r border-[#23272F] p-2 flex flex-col justify-between shrink-0 hidden lg:flex">
+          <div class="grid grid-cols-3 gap-1">
+            <button id="btn-layer-radar" class="r-chip active px-1" onclick="toggleLayer('radar')" title="Vùng phủ Radar che khuất địa hình SRTM">RADAR</button>
+            <button id="btn-layer-roads" class="r-chip active px-1" onclick="toggleLayer('roads')" title="Mạng đường bộ OSM & Cầu chiến lược">ROADS</button>
+            <button id="btn-layer-zones" class="r-chip active px-1" onclick="toggleLayer('zones')">ZONES</button>
+            <button id="btn-layer-alife" class="r-chip active px-1" onclick="toggleLayer('alife')">A-LIFE</button>
+            <button id="btn-layer-fow" class="r-chip active px-1 col-span-2" onclick="toggleLayer('fow')">FOG OF WAR</button>
+          </div>
+          <div class="grid grid-cols-4 gap-1">
+            <button class="r-chip px-1" onclick="flyToTheater('north')">BẮC</button>
+            <button class="r-chip px-1" onclick="flyToTheater('central')">TRUNG</button>
+            <button class="r-chip px-1" onclick="flyToTheater('south')">NAM</button>
+            <button class="r-chip px-1" onclick="flyToTheater('sea')">BIỂN</button>
+          </div>
+        </div>
+
+        <!-- C2 EVENT LOG TERMINAL -->
+        <div class="flex-1 flex flex-col min-w-0 bg-[#0C0E12]">
+          <div class="px-2.5 py-1 border-b border-[#23272F] flex items-center justify-between mono text-[9px]">
+            <span class="text-slate-400 font-bold tracking-wider">C2 EVENT LOG</span>
+            <span class="text-[#94B94F]">LIVE</span>
+          </div>
+          <div id="c2-log-list" class="flex-1 overflow-y-auto px-2.5 py-1 space-y-0.5 mono text-[9.5px] text-slate-300"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CỘT PHẢI: FULL-HEIGHT UNIT INSPECTOR (LƯỢC BỎ KHỐI COMMUNICATIONS THỪA) -->
+    <aside id="right-sidebar" class="w-72 flex flex-col shrink-0 min-h-0">
+      <div class="tac-card flex-1 flex flex-col min-h-0 overflow-hidden">
+        <div class="tac-card-head">
+          <span>UNIT INSPECTOR</span>
+          <div class="flex items-center gap-1.5">
+            <span id="insp-side-tag" class="mono text-[9px] font-bold px-1.5 py-0.5 bg-[#94B94F]/15 text-[#A7D15A] border border-[#94B94F]/40 rounded-[2px]">FRIENDLY</span>
+            <button class="mobile-drawer-close" onclick="closeMobileDrawers()">✕</button>
+          </div>
+        </div>
+        <div id="unit-inspector" class="flex-1 overflow-y-auto p-2 space-y-2"></div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- ==================== 4. VIEW 2: [LOG] KHO VŨ TRANG & NGÂN SÁCH ==================== -->
+  <section id="view-logistics" class="hidden flex-1 flex flex-col min-h-0 overflow-hidden bg-[#08090B] p-2 gap-2">
+    <div class="tac-card px-3 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <div>
+        <div class="mono text-xs font-bold uppercase tracking-wider text-slate-100">[LOG] Tổng kho Vũ trang, Khí tài Chiến lược & Ngân sách Quốc phòng</div>
+        <div class="text-[10.5px] text-slate-400">Quản lý tồn kho thực tế, lập lệnh đặt nhập (trừ Ngân sách, đếm ngược ETA 1:1) và tự động chi viện cho HQ.</div>
+      </div>
+      <div class="flex items-center gap-2">
+        <div class="px-2.5 py-1 bg-[#94B94F]/15 border border-[#94B94F]/50 text-[#A7D15A] mono text-[11px] font-bold rounded-[3px]">
+          NGÂN SÁCH: <span id="log-budget-val">12.500</span> TỶ VNĐ
+        </div>
+        <select id="log-cat-filter" class="office-select" onchange="renderLogisticsTable()">
+          <option value="ALL">Tất cả nhóm khí tài</option>
+          <option value="Bộ binh">Vũ khí Bộ binh</option>
+          <option value="Thiết giáp">Tăng Thiết giáp</option>
+          <option value="Pháo & PK">Pháo binh & Phòng không</option>
+          <option value="Không quân">Không quân & Tên lửa</option>
+          <option value="Hải quân">Hải quân & Tàu ngầm</option>
+          <option value="Hậu cần & Quân y">Hậu cần & Vật tư Quân y</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="flex-1 flex min-h-0 overflow-hidden gap-2">
+      <div class="tac-card flex-1 flex flex-col min-w-0 overflow-hidden">
+        <div class="tac-card-head">Danh mục Tồn kho & Định mức Xuất chiến đấu</div>
+        <div class="flex-1 overflow-auto">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-[#171A20] sticky top-0 mono text-[10px] uppercase text-slate-400 border-b border-[#23272F]">
+              <tr>
+                <th class="p-2 border-r border-[#23272F]">Mã</th>
+                <th class="p-2 border-r border-[#23272F]">Chủng loại Khí tài / Vật tư</th>
+                <th class="p-2 border-r border-[#23272F]">Phân nhóm</th>
+                <th class="p-2 border-r border-[#23272F] text-right">Tồn kho</th>
+                <th class="p-2 border-r border-[#23272F] text-right">Đang nhập</th>
+                <th class="p-2 border-r border-[#23272F] text-right">Đơn giá (Tỷ)</th>
+                <th class="p-2 text-center">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="logistics-tbody" class="divide-y divide-[#1C2027] text-[11px]"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <aside class="tac-card w-80 flex flex-col shrink-0 overflow-hidden">
+        <div class="tac-card-head">Lịch trình Nhập kho (ETA)</div>
+        <div id="shipment-list" class="flex-1 overflow-y-auto p-2.5 space-y-2"></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ==================== 5. VIEW 3: [PER] QUẢN LÝ QUÂN SỐ (EXCEL 2 SHEET) ==================== -->
+  <section id="view-personnel" class="hidden flex-1 flex flex-col min-h-0 overflow-hidden bg-[#08090B] p-2 gap-2">
+    <div class="tac-card px-3 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="px-2 py-0.5 bg-[#94B94F]/20 border border-[#94B94F]/60 text-[#A7D15A] font-bold text-[10px] mono rounded-[2px]">PER-DB</span>
+        <select id="per-scale-select" class="office-select font-semibold" onchange="changeDivisionScale(this.value)">
+          <option value="2200">Quy mô: Trung đoàn (2.200 • SQLite)</option>
+          <option value="9500">Quy mô: Sư đoàn (9.500 • SQLite)</option>
+          <option value="28000" selected>Quy mô: Quân đoàn (28.000 • SQLite)</option>
+          <option value="50000">Quy mô: Cụm Tập đoàn quân (50.000 • SQLite)</option>
+        </select>
+        <select id="per-unit-filter" class="office-select" onchange="applyPersonnelFilters()">
+          <option value="ALL">Tất cả Đơn vị trực thuộc</option>
+        </select>
+        <select id="per-role-filter" class="office-select" onchange="applyPersonnelFilters()">
+          <option value="ALL">Tất cả Chuyên môn</option>
+          <option value="Bộ binh">Bộ binh</option>
+          <option value="Phi công">Phi công</option>
+          <option value="Kíp xe tăng/TG">Kíp xe tăng / Thiết giáp</option>
+          <option value="Pháo - Phòng không">Pháo binh - Phòng không</option>
+          <option value="Thủy thủ">Thủy thủ Hải quân / Tàu ngầm</option>
+          <option value="Dân quân Tự vệ">Dân quân Tự vệ (DQTV)</option>
+          <option value="Quân y & Hậu cần">Quân y & Hậu cần</option>
+        </select>
+        <select id="per-status-filter" class="office-select" onchange="applyPersonnelFilters()">
+          <option value="ALL">Tất cả Trạng thái</option>
+          <option value="Sẵn sàng">Sẵn sàng chiến đấu</option>
+          <option value="CASUALTY">Tất cả Thương vong / Biến động</option>
+          <option value="Tan rã">Tan rã (Chờ gom cựu binh)</option>
+          <option value="Thương nhẹ">Thương nhẹ (Có thể gom)</option>
+          <option value="Thương nặng">Thương nặng</option>
+          <option value="Tù binh (POW)">Tù binh (POW)</option>
+          <option value="Hy sinh">Hy sinh</option>
+        </select>
+        <input id="per-search-input" type="text" class="office-input w-44" placeholder="Tìm tên, quê quán, xe/tàu..." oninput="applyPersonnelFilters()" />
+        <button id="btn-per-fav" class="r-chip" onclick="toggleFavFilter()">THEO DÕI (★)</button>
+      </div>
+      <div class="mono text-[10.5px] text-slate-400">
+        HIỂN THỊ: <strong class="text-[#A7D15A]" id="per-filtered-cnt">9.500</strong> / <strong id="per-total-cnt">9.500</strong>
+      </div>
+    </div>
+
+    <div class="flex-1 flex min-h-0 overflow-hidden gap-2">
+      <div class="tac-card flex-1 flex flex-col min-w-0 overflow-hidden">
+        <div id="sheet-roster" class="flex-1 overflow-auto relative" onscroll="renderVirtualRows()">
+          <div class="excel-grid-header">
+            <div class="text-center">★</div>
+            <div>STT</div>
+            <div>Đơn vị chiến đấu</div>
+            <div>Chuyên môn</div>
+            <div>Họ và tên quân nhân</div>
+            <div>Giới</div>
+            <div>Năm</div>
+            <div>Quê quán</div>
+            <div>Phương tiện phụ trách</div>
+            <div>Tình trạng</div>
+            <div>Tâm lý</div>
+          </div>
+          <div id="virtual-spacer" style="position: relative; width: 100%;">
+            <div id="virtual-rows" style="position: absolute; top: 0; left: 0; right: 0;"></div>
+          </div>
+        </div>
+
+        <div id="sheet-summary" class="hidden flex-1 overflow-auto p-3 bg-[#0C0E12]">
+          <div class="tac-card overflow-hidden">
+            <div class="tac-card-head text-[#A7D15A]">Báo cáo Thống kê Quân số, Cơ cấu Gia đình & Thương vong theo Đơn vị</div>
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-[#171A20] mono text-[10px] uppercase text-slate-400 border-b border-[#23272F]">
+                <tr>
+                  <th class="p-2 border-r border-[#23272F]">STT</th>
+                  <th class="p-2 border-r border-[#23272F]">Đơn vị chiến đấu</th>
+                  <th class="p-2 border-r border-[#23272F] text-right">Tổng quân số</th>
+                  <th class="p-2 border-r border-[#23272F] text-right">Nam</th>
+                  <th class="p-2 border-r border-[#23272F] text-right">Nữ</th>
+                  <th class="p-2 border-r border-[#23272F] text-right">Đã kết hôn</th>
+                  <th class="p-2 border-r border-[#23272F] text-right">Độc thân</th>
+                  <th class="p-2 border-r border-[#23272F] text-right text-red-400">Thương vong</th>
+                  <th class="p-2 text-right">Sĩ khí TB</th>
+                </tr>
+              </thead>
+              <tbody id="summary-tbody" class="divide-y divide-[#1C2027] text-[11px] mono"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="h-8 bg-[#0E1014] border-t border-[#23272F] flex items-center px-2 gap-1 shrink-0">
+          <button id="tab-sheet-roster" onclick="switchExcelSheet('roster')" class="px-3 h-6 bg-[#171B22] border-t-2 border-[#94B94F] text-[#A7D15A] mono font-bold text-[10.5px]">
+            DANH SÁCH QUÂN NHÂN
+          </button>
+          <button id="tab-sheet-summary" onclick="switchExcelSheet('summary')" class="px-3 h-6 bg-[#0F1216] text-slate-400 mono font-semibold text-[10.5px] hover:text-white">
+            THỐNG KÊ TỔNG HỢP
+          </button>
+        </div>
+      </div>
+
+      <aside class="tac-card w-80 flex flex-col shrink-0 overflow-hidden">
+        <div class="tac-card-head">Trích ngang Lý lịch & Quân y</div>
+        <div id="soldier-detail-panel" class="flex-1 overflow-y-auto p-3 space-y-2.5"></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ==================== 6. CONTEXT MENU ON MAP ==================== -->
+  <div id="ctx-menu">
+    <div class="px-2.5 py-1.5 bg-[#0D0F13] border-b border-[#252A33] text-[#A7D15A] text-[10px] font-bold mono" id="ctx-title">CHỈ THỊ TÁC CHIẾN</div>
+    <div id="ctx-items-box"></div>
+  </div>
+
+  <!-- ==================== 7. MODALS (DARK TACTICAL THEME) ==================== -->
+  <div id="modal-scenario" class="modal-backdrop">
+    <div class="modal-card w-full max-w-lg">
+      <div class="px-3.5 py-2.5 bg-[#0C0E12] border-b border-[#23272F] flex justify-between items-center">
+        <span class="mono font-bold text-[11px] uppercase tracking-wider text-[#A7D15A]">[SCEN] Trình tạo Chiến dịch Kịch bản Ngẫu nhiên</span>
+        <button onclick="closeModal('modal-scenario')" class="text-slate-400 hover:text-white font-bold">✕</button>
+      </div>
+      <div class="p-4 space-y-3 overflow-y-auto">
+        <div>
+          <label class="block text-[10.5px] mono font-bold text-slate-400 mb-1 uppercase">1. Quốc gia / Liên minh Đối phương</label>
+          <select id="scen-nation" class="office-select w-full h-8 font-semibold">
+            <option value="DRAGON">Hải quân & Không quân Viễn chinh Phương Bắc</option>
+            <option value="IRON">Tập đoàn Quân Thiết giáp Lục địa</option>
+            <option value="HYDRA">Liên quân Đổ bộ Đường biển - Đường không</option>
+            <option value="VIPER">Lực lượng Đột kích Biên giới Tây Nam</option>
+            <option value="PHANTOM">Hạm đội Phong tỏa Hàng hải</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[10.5px] mono font-bold text-slate-400 mb-1 uppercase">2. Hướng Chiến trường</label>
+            <select id="scen-theater" class="office-select w-full h-8">
+              <option value="RANDOM">Ngẫu nhiên toàn quốc</option>
+              <option value="north">Miền Bắc (Lạng Sơn - Hải Phòng)</option>
+              <option value="central">Miền Trung (Đà Nẵng - Hoàng Sa)</option>
+              <option value="south">Miền Nam (Tây Ninh - TP.HCM)</option>
+              <option value="sea">Biển Đông (Cam Ranh - Trường Sa)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10.5px] mono font-bold text-slate-400 mb-1 uppercase">3. Cường độ Tác chiến</label>
+            <select id="scen-intensity" class="office-select w-full h-8">
+              <option value="LOW">Xung đột Cục bộ (3 ngày)</option>
+              <option value="MED" selected>Chiến dịch Quy mô Vừa (7 ngày)</option>
+              <option value="HIGH">Tổng lực Toàn diện (14 ngày)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 4. TÙY CHỈNH ĐIỀU KIỆN THẮNG / THUA -->
+        <div class="p-2.5 bg-[#0C0E12] border border-[#23272F] rounded-[3px] space-y-2">
+          <div class="text-[10.5px] mono font-bold text-[#A7D15A] uppercase">4. Tùy chỉnh Điều kiện Thắng / Thua</div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[9.5px] mono text-slate-400 mb-1">Kiểm soát địa bàn tối thiểu</label>
+              <select id="scen-rule-ctrl" class="office-select w-full h-7 text-[10.5px]">
+                <option value="40">>= 40% (Phòng thủ cầm cự)</option>
+                <option value="60" selected>>= 60% (Chuẩn tác chiến)</option>
+                <option value="75">>= 75% (Giữ vững chủ quyền)</option>
+                <option value="90">>= 90% (Kiểm soát tuyệt đối)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[9.5px] mono text-slate-400 mb-1">Giới hạn thương vong dân sự</label>
+              <select id="scen-rule-civ" class="office-select w-full h-7 text-[10.5px]">
+                <option value="50">Tối đa 50 người (Nghiêm ngặt)</option>
+                <option value="150">Tối đa 150 người</option>
+                <option value="250" selected>Tối đa 250 người (Mặc định)</option>
+                <option value="500">Tối đa 500 người</option>
+                <option value="0">Không giới hạn</option>
+              </select>
+            </div>
+          </div>
+          <div class="pt-1">
+            <label class="block text-[9.5px] mono text-slate-400 mb-1">Điều kiện Thời tiết Khởi đầu</label>
+            <select id="scen-weather" class="office-select w-full h-7 text-[10.5px]">
+              <option value="AUTO" selected>Tự động biến đổi theo mùa</option>
+              <option value="CLEAR">Quang đãng (Lý tưởng)</option>
+              <option value="FOG">Sương mù dày đặc (Hạn chế tầm nhìn/Radar)</option>
+              <option value="HEAVY_RAIN">Mưa lớn kéo dài (Đường lầy, tiêu hao cao)</option>
+              <option value="TYPHOON">Bão nhiệt đới cấp 12+ (Thiên tai — Cấm bay)</option>
+              <option value="FLASH_FLOOD">Lũ quét & Ngập lụt (Tê liệt cơ giới mặt đất)</option>
+            </select>
+          </div>
+          <div class="space-y-1 pt-0.5 text-[10.5px] text-slate-300">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" id="scen-rule-elim" checked class="accent-[#94B94F]" />
+              <span>Thắng ngay khi tiêu diệt 100% lực lượng đối phương</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" id="scen-rule-wipe" checked class="accent-[#94B94F]" />
+              <span>Thua ngay nếu toàn bộ lực lượng chủ lực ta bị tiêu diệt</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="p-2.5 bg-[#0C0E12] border border-[#23272F] text-[11px] text-slate-400 leading-relaxed">
+          Toàn bộ <strong class="text-slate-200">Báo cáo tổn thất sẽ reset sạch về 0</strong>, bản đồ tự động dựng lại 4 vùng kiểm soát chiến lược đúng tại chiến trường đã chọn và sinh lực lượng địch theo học thuyết quốc gia đối phương.
+        </div>
+      </div>
+      <div class="px-3.5 py-2.5 bg-[#0C0E12] border-t border-[#23272F] flex justify-end gap-2">
+        <button onclick="closeModal('modal-scenario')" class="r-chip">HỦY</button>
+        <button onclick="generateRandomScenario()" class="r-chip active">KHỞI TẠO KỊCH BẢN</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-forgen" class="modal-backdrop">
+    <div class="modal-card w-full max-w-lg">
+      <div class="px-3.5 py-2.5 bg-[#0C0E12] border-b border-[#23272F] flex justify-between items-center">
+        <span class="mono font-bold text-[11px] uppercase tracking-wider text-[#A7D15A]">[FORGEN] Thành lập Đơn vị Mới & Động viên Quân số</span>
+        <button onclick="closeModal('modal-forgen')" class="text-slate-400 hover:text-white font-bold">✕</button>
+      </div>
+      <div class="p-4 space-y-3 overflow-y-auto">
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[10.5px] mono font-bold text-slate-400 mb-1 uppercase">Khung biên chế</label>
+            <select id="fg-template" class="office-select w-full h-8" onchange="updateForgenPreview()">
+              <option value="INF_BN">Tiểu đoàn Bộ binh Cơ giới (540 quân)</option>
+              <option value="ARM_CO">Đại đội Tăng T-90S (45 quân • 10 tăng)</option>
+              <option value="ART_BN">Tiểu đoàn Pháo 152mm (220 quân)</option>
+              <option value="AIR_SQ">Biên đội Tiêm kích Su-30MK2 (2 bay)</option>
+              <option value="SAM_BT">Khẩu đội Phòng không S-300</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10.5px] mono font-bold text-slate-400 mb-1 uppercase">Mật danh (Callsign)</label>
+            <input id="fg-callsign" type="text" class="office-input w-full h-8 mono font-bold" value="QUYET-THANG-1" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[10.5px] mono font-bold text-slate-400 mb-1 uppercase">Nguồn động viên (A-Life)</label>
+            <select id="fg-alife" class="office-select w-full h-8"></select>
+          </div>
+          <div>
+            <label class="block text-[10.5px] mono font-bold text-slate-400 mb-1 uppercase">Căn cứ Tập kết</label>
+            <select id="fg-base" class="office-select w-full h-8">
+              <option value="16.035,108.175">Căn cứ Hòa Khánh - Đà Nẵng</option>
+              <option value="21.028,105.835">Quân khu Thủ đô - Hà Nội</option>
+              <option value="10.823,106.629">Căn cứ Tân Sơn Nhất - TP.HCM</option>
+              <option value="11.998,109.219">Căn cứ Liên hợp Cam Ranh</option>
+            </select>
+          </div>
+        </div>
+        <div id="fg-req-box" class="p-2.5 bg-[#0C0E12] border border-[#23272F] text-[11px] text-slate-300 space-y-1"></div>
+        <label class="flex items-center gap-2 text-[11px] text-slate-400 cursor-pointer">
+          <input type="checkbox" id="fg-allow-understrength" checked />
+          <span>Cho phép thành lập đơn vị thiếu biên chế nếu Tổng kho chưa đủ 100%</span>
+        </label>
+      </div>
+      <div class="px-3.5 py-2.5 bg-[#0C0E12] border-t border-[#23272F] flex justify-end gap-2">
+        <button onclick="closeModal('modal-forgen')" class="r-chip">HỦY</button>
+        <button onclick="executeCreateUnit()" class="r-chip active">PHÊ DUYỆT & XUẤT KHO</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-hqreq" class="modal-backdrop">
+    <div class="modal-card w-full max-w-xl">
+      <div class="px-3.5 py-2.5 bg-[#0C0E12] border-b border-[#23272F] flex justify-between items-center">
+        <span class="mono font-bold text-[11px] uppercase tracking-wider text-[#FCD34D]">[CO2] Công điện Yêu cầu Chi viện từ Sở chỉ huy (HQ)</span>
+        <button onclick="closeModal('modal-hqreq')" class="text-slate-400 hover:text-white font-bold">✕</button>
+      </div>
+      <div id="hqreq-body" class="p-4 space-y-3 overflow-y-auto"></div>
+      <div class="px-3.5 py-2.5 bg-[#0C0E12] border-t border-[#23272F] flex justify-end gap-2">
+        <button onclick="closeModal('modal-hqreq')" class="r-chip">ĐÓNG</button>
+        <button onclick="resolveHQRequest('REJECT')" class="r-chip danger">TỪ CHỐI</button>
+        <button onclick="resolveHQRequest('APPROVE')" class="r-chip active">DUYỆT XUẤT KHO</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-objectives" class="modal-backdrop">
+    <div class="modal-card w-full max-w-xl">
+      <div class="px-3.5 py-2.5 bg-[#0C0E12] border-b border-[#23272F] flex justify-between items-center">
+        <span class="mono font-bold text-[11px] uppercase tracking-wider text-[#A7D15A]">[OBJ] Đánh giá Mục tiêu Chiến lược & Điều kiện Thắng / Thua</span>
+        <button onclick="closeModal('modal-objectives')" class="text-slate-400 hover:text-white font-bold">✕</button>
+      </div>
+      <div id="objectives-body" class="p-4 space-y-3 overflow-y-auto"></div>
+      <div class="px-3.5 py-2.5 bg-[#0C0E12] border-t border-[#23272F] flex justify-end">
+        <button onclick="closeModal('modal-objectives')" class="r-chip active">ĐÓNG</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-loot" class="modal-backdrop">
+    <div class="modal-card w-full max-w-2xl">
+      <div class="px-3.5 py-2.5 bg-[#0C0E12] border-b border-[#23272F] flex justify-between items-center">
+        <span class="mono font-bold text-[11px] uppercase tracking-wider text-teal-400">[SALVAGE] Kho Chiến lợi phẩm Thu giữ</span>
+        <button onclick="closeModal('modal-loot')" class="text-slate-400 hover:text-white font-bold">✕</button>
+      </div>
+      <div id="loot-body" class="p-4 space-y-2.5 overflow-y-auto"></div>
+      <div class="px-3.5 py-2.5 bg-[#0C0E12] border-t border-[#23272F] flex justify-end">
+        <button onclick="closeModal('modal-loot')" class="r-chip active">ĐÓNG</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-loss-detail" class="modal-backdrop">
+    <div class="modal-card w-full max-w-2xl">
+      <div class="px-3.5 py-2.5 bg-[#0C0E12] border-b border-[#23272F] flex justify-between items-center">
+        <span class="mono font-bold text-[11px] uppercase tracking-wider text-slate-200" id="loss-modal-title">BÁO CÁO CHI TIẾT</span>
+        <button onclick="closeModal('modal-loss-detail')" class="text-slate-400 hover:text-white font-bold">✕</button>
+      </div>
+      <div id="loss-modal-body" class="p-4 overflow-y-auto space-y-2"></div>
+      <div class="px-3.5 py-2.5 bg-[#0C0E12] border-t border-[#23272F] flex justify-end">
+        <button onclick="closeModal('modal-loss-detail')" class="r-chip active">ĐÓNG</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-save" class="modal-backdrop">
+    <div class="modal-card w-full max-w-lg">
+      <div class="px-3.5 py-2.5 bg-[#0C0E12] border-b border-[#23272F] flex justify-between items-center">
+        <span class="mono font-bold text-[11px] uppercase tracking-wider text-[#A7D15A]">[SAVE] Lưu & Khôi phục Trạng thái Chiến dịch</span>
+        <button onclick="closeModal('modal-save')" class="text-slate-400 hover:text-white font-bold">✕</button>
+      </div>
+      <div id="save-slots-body" class="p-4 space-y-2.5 overflow-y-auto"></div>
+      <div class="px-3.5 py-2.5 bg-[#0C0E12] border-t border-[#23272F] flex justify-between gap-2">
+        <div class="flex gap-1.5">
+          <button onclick="downloadSaveSnapshot()" class="r-chip">TẢI SNAPSHOT (.JSON)</button>
+          <button onclick="document.getElementById('import-save-input').click()" class="r-chip warn">NẠP SNAPSHOT (.JSON)</button>
+          <input type="file" id="import-save-input" accept=".json" class="hidden" onchange="importSaveSnapshot(this)" />
+        </div>
+        <button onclick="closeModal('modal-save')" class="r-chip active">ĐÓNG</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-export" class="modal-backdrop">
+    <div class="modal-card w-full max-w-2xl">
+      <div class="px-3.5 py-2.5 bg-[#0C0E12] border-b border-[#23272F] flex justify-between items-center">
+        <span class="mono font-bold text-[11px] uppercase tracking-wider text-[#A7D15A]">XUẤT ĐẶC TẢ KIẾN TRÚC & DỮ LIỆU SANG ANTIGRAVITY (JSON)</span>
+        <button onclick="closeModal('modal-export')" class="text-slate-400 hover:text-white font-bold">✕</button>
+      </div>
+      <div class="p-3.5 flex-1 flex flex-col min-h-0 gap-2">
+        <div class="text-[11px] text-slate-400">
+          Tệp JSON đóng gói toàn bộ cấu trúc dữ liệu tác chiến, biên chế lực lượng, kho vũ trang, vùng kiểm soát và sổ quân số.
+        </div>
+        <textarea id="export-json-text" class="w-full h-72 p-2.5 border border-[#23272F] bg-[#080A0D] text-[#A7D15A] mono text-[10.5px] outline-none" readonly></textarea>
+      </div>
+      <div class="px-3.5 py-2.5 bg-[#0C0E12] border-t border-[#23272F] flex justify-end gap-2">
+        <button onclick="copyExportJSON()" class="r-chip">SAO CHÉP</button>
+        <button onclick="downloadExportJSON()" class="r-chip active">TẢI TỆP .JSON</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: [MET] TRUNG TÂM KHÍ TƯỢNG & CẢNH BÁO THIÊN TAI -->
+  <div id="modal-weather" class="modal-backdrop">
+    <div class="modal-card w-full max-w-xl">
+      <div class="px-3.5 py-2.5 bg-[#0C0E12] border-b border-[#23272F] flex justify-between items-center">
+        <span class="mono font-bold text-[11px] uppercase tracking-wider text-[#A7D15A]">[MET] Trung tâm Khí tượng Thủy văn & Cảnh báo Thiên tai</span>
+        <button onclick="closeModal('modal-weather')" class="text-slate-400 hover:text-white font-bold">✕</button>
+      </div>
+      <div id="weather-modal-body" class="p-4 space-y-3 overflow-y-auto"></div>
+      <div class="px-3.5 py-2.5 bg-[#0C0E12] border-t border-[#23272F] flex justify-between items-center gap-2">
+        <label class="flex items-center gap-2 text-[10.5px] mono text-slate-300 cursor-pointer">
+          <input type="checkbox" id="wx-auto-toggle" checked onchange="toggleWeatherAuto(this.checked)" class="accent-[#94B94F]" />
+          <span>TỰ ĐỘNG BIẾN ĐỔI THỜI TIẾT</span>
+        </label>
+        <button onclick="closeModal('modal-weather')" class="r-chip active">ĐÓNG</button>
+      </div>
+    </div>
+  </div>
+
+
+
+  <!-- MODAL: [HQ-AI] TƯ LỆNH SỞ CHỈ HUY & LẬP KẾ HOẠCH TÁC CHIẾN -->
+  <div id="modal-hq-cmd" class="modal-backdrop">
+    <div class="modal-card w-full max-w-2xl">
+      <div class="px-3.5 py-2.5 bg-[#0C0E12] border-b border-[#23272F] flex justify-between items-center">
+        <span class="mono font-bold text-[11px] uppercase tracking-wider text-[#A7D15A]">[HQ-AI] TƯ LỆNH SỞ CHỈ HUY & ĐỘNG CƠ TÁC CHIẾN THÔNG MINH</span>
+        <button onclick="closeModal('modal-hq-cmd')" class="text-slate-400 hover:text-white font-bold">✕</button>
+      </div>
+      <div class="p-4 space-y-3 overflow-y-auto max-h-[75vh]">
+        <div id="hq-cmd-active-box" class="p-3 bg-[#11151B] border border-[#94B94F]/50 rounded-[3px]"></div>
+        <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-[#0C0E12] border border-[#23272F] rounded-[3px]">
+          <div class="text-[11px] text-slate-300">
+            <strong class="text-[#A7D15A]">Tư duy Tác chiến HQ:</strong> Tư lệnh HQ phân tích địch tình, địa hình SRTM, cầu OSM và hậu cần để tự động phối hợp Pháo – Tăng – Bộ binh – Không quân – Tiếp vận.
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <label class="flex items-center gap-1.5 text-[10px] mono text-slate-300 cursor-pointer">
+              <input type="checkbox" id="hq-auto-ai-chk" checked onchange="SIM.hqAutoAI = this.checked" class="accent-[#94B94F]" />
+              <span>TỰ ĐỘNG HOẠCH ĐỊNH</span>
+            </label>
+            <button onclick="executeHQSmartBattlePlan(false)" class="r-chip active">⚡ LẬP PHƯƠNG ÁN HQ NGAY</button>
+          </div>
+        </div>
+        <div class="mono text-[10px] font-bold uppercase text-slate-400">Danh sách Sĩ quan Cấp cao — Bổ nhiệm Tư lệnh HQ</div>
+        <div id="hq-cmd-roster" class="grid grid-cols-1 md:grid-cols-2 gap-2"></div>
+      </div>
+      <div class="px-3.5 py-2.5 bg-[#0C0E12] border-t border-[#23272F] flex justify-end">
+        <button onclick="closeModal('modal-hq-cmd')" class="r-chip active">ĐÓNG</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: [PROMO] HỘI ĐỒNG THĂNG QUÂN HÀM (THỰC LỰC vs QUEN BIẾT / ĐÚT LÓT) -->
+  <div id="modal-promotions" class="modal-backdrop">
+    <div class="modal-card w-full max-w-2xl">
+      <div class="px-3.5 py-2.5 bg-[#0C0E12] border-b border-[#23272F] flex justify-between items-center">
+        <span class="mono font-bold text-[11px] uppercase tracking-wider text-[#FCD34D]">★ [PROMO] HỘI ĐỒNG THĂNG QUÂN HÀM — THẨM ĐỊNH TỜ TRÌNH HQ</span>
+        <button onclick="closeModal('modal-promotions')" class="text-slate-400 hover:text-white font-bold">✕</button>
+      </div>
+      <div class="p-4 space-y-3 overflow-y-auto max-h-[75vh]">
+        <div class="p-2.5 bg-[#0C0E12] border border-[#D4A74A]/40 rounded-[3px] flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300">
+          <div>
+            HQ đề xuất thăng cấp dựa trên chiến sự & mức độ <strong>Liêm chính</strong> của Tư lệnh HQ (<strong id="promo-hq-int" class="text-[#A7D15A]">90/100</strong>).
+            <span class="text-amber-300">Cảnh giác đề xuất do quen biết hoặc đút lót!</span>
+          </div>
+          <button onclick="requestNewPromotionBatch()" class="r-chip warn shrink-0">+ TRIỆU TẬP HỘI ĐỒNG MỚI</button>
+        </div>
+
+        <div id="promo-pending-list" class="space-y-2.5"></div>
+
+        <div class="border-t border-[#23272F] pt-2.5">
+          <div class="mono text-[10px] font-bold uppercase text-slate-400 mb-1.5">Lịch sử Quyết định Thăng Quân hàm (Lưu SQLite)</div>
+          <div id="promo-history-list" class="space-y-1 max-h-36 overflow-y-auto mono text-[10px]"></div>
+        </div>
+      </div>
+      <div class="px-3.5 py-2.5 bg-[#0C0E12] border-t border-[#23272F] flex justify-end">
+        <button onclick="closeModal('modal-promotions')" class="r-chip active">ĐÓNG</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: [BIO] CHẾ ĐỘ ĐẠI DỊCH ZOMBIE (BIOHAZARD OUTBREAK) -->
+  <div id="modal-zombie" class="modal-backdrop">
+    <div class="modal-card w-full max-w-xl" style="border-color: rgba(168, 85, 247, 0.55);">
+      <div class="px-3.5 py-2.5 bg-[#120A1A] border-b border-purple-500/35 flex justify-between items-center">
+        <span class="mono font-bold text-[11px] uppercase tracking-wider text-[#D8B4FE]">☣ [BIO] CHẾ ĐỘ ĐẠI DỊCH ZOMBIE — PHÒNG THỦ SINH HỌC</span>
+        <button onclick="closeModal('modal-zombie')" class="text-slate-400 hover:text-white font-bold">✕</button>
+      </div>
+      <div class="p-4 space-y-3 overflow-y-auto">
+        <div id="zombie-status-banner" class="p-2.5 bg-[#0C0E12] border border-purple-500/35 rounded-[3px] text-[11px] text-slate-300">
+          Chế độ Zombie đang <strong class="text-slate-400">TẮT</strong>. Kích hoạt để chuyển chiến trường sang kịch bản Đại dịch Sinh học (Xác sống hành quân theo đường bộ OSM, lây nhiễm khu dân cư A-Life và bị chặn khi ta đánh sập cầu).
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[10px] mono font-bold text-purple-300 mb-1 uppercase">1. Tâm dịch Bùng phát</label>
+            <select id="zmb-theater" class="office-select w-full h-8">
+              <option value="central" selected>Miền Trung (Đà Nẵng - Quảng Nam)</option>
+              <option value="north">Miền Bắc (Hà Nội - Hải Phòng)</option>
+              <option value="south">Miền Nam (TP.HCM - Biên Hòa)</option>
+              <option value="all">Toàn quốc (Đa ổ dịch 3 miền)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10px] mono font-bold text-purple-300 mb-1 uppercase">2. Cấp độ Đại dịch</label>
+            <select id="zmb-level" class="office-select w-full h-8">
+              <option value="1">Cấp 1 — Ổ dịch Cục bộ (1 Ổ • 3 Bầy)</option>
+              <option value="2" selected>Cấp 2 — Đại dịch Lây lan (2 Ổ • 5 Bầy)</option>
+              <option value="3">Cấp 3 — Tận thế Siêu đột biến (3 Ổ • 8 Bầy + Brute)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="p-2.5 bg-[#0C0E12] border border-[#23272F] rounded-[3px] space-y-1.5 text-[10.5px] text-slate-300 leading-relaxed">
+          <div class="mono text-[9.5px] font-bold text-[#C084FC] uppercase">Cơ chế Tác chiến Sinh học (Tích hợp OSM + SRTM + SQLite)</div>
+          <div>• <strong class="text-purple-300">Ổ dịch (Z-HIVE)</strong>: Liên tục sinh thêm bầy xác sống (<span class="mono">Z-WALK / Z-RUN / Z-BRT</span>) cho đến khi bị Pháo binh, Tăng hoặc Su-30MK2 san phẳng.</div>
+          <div>• <strong class="text-sky-300">Cắt cầu Cách ly (OSM)</strong>: Bầy xác sống di chuyển bám Quốc lộ — nhấp vào biểu tượng <strong>Cầu</strong> trên bản đồ để <strong>Đánh sập cầu</strong> chặn đứng đà lây lan qua sông!</div>
+          <div>• <strong class="text-amber-300">Lây nhiễm A-Life & Quân y SQLite</strong>: Xác sống tràn vào khu dân cư sẽ đẩy nhanh tỷ lệ nhiễm; đơn vị ta bị cắn sẽ ghi nhận hồ sơ phơi nhiễm Z-Virus trong SQLite.</div>
+          <div>• <strong class="text-[#A7D15A]">Thắng / Thua</strong>: Tiêu diệt 100% Ổ dịch & Bầy xác sống trước khi tỷ lệ nhiễm toàn chiến trường chạm ngưỡng <strong>75%</strong>.</div>
+        </div>
+
+        <div id="zombie-active-actions" class="hidden grid grid-cols-2 gap-2 pt-1">
+          <button onclick="deployBioDecontamination()" class="r-chip active h-8">🧪 KHỬ KHUẨN & VẮC-XIN (-100 TỶ)</button>
+          <button onclick="exitZombieMode()" class="r-chip danger h-8">✕ THOÁT CHẾ ĐỘ ZOMBIE</button>
+        </div>
+      </div>
+      <div class="px-3.5 py-2.5 bg-[#120A1A] border-t border-purple-500/35 flex justify-end gap-2">
+        <button onclick="closeModal('modal-zombie')" class="r-chip">ĐÓNG</button>
+        <button onclick="startZombieOutbreak()" class="r-chip bio active">☣ KHỞI ĐỘNG ĐẠI DỊCH ZOMBIE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MOBILE OPS MENU SHEET (iPhone 13 / Honor Play) -->
+  <div id="mobile-ops-sheet">
+    <div class="flex items-center justify-between mb-2">
+      <span class="mono text-[10px] font-bold uppercase text-[#A7D15A]">BẢNG TÁC CHIẾN SỞ CHỈ HUY</span>
+      <button class="mobile-drawer-close" onclick="closeMobileDrawers()">✕</button>
+    </div>
+    <div class="grid grid-cols-2 gap-1.5">
+      <button onclick="closeMobileDrawers(); openScenarioModal()" class="r-chip active">⚔ KỊCH BẢN (SCEN)</button>
+      <button onclick="closeMobileDrawers(); toggleSandboxMode()" class="r-chip" style="border-color:#38BDF8;color:#7DD3FC;">🎮 SANDBOX (2 PHE)</button>
+      <button onclick="closeMobileDrawers(); openZombieModal()" class="r-chip bio">☣ ĐẠI DỊCH ZOMBIE</button>
+      <button onclick="closeMobileDrawers(); openHQCommanderModal()" class="r-chip active">★ TƯ LỆNH HQ-AI</button>
+      <button onclick="closeMobileDrawers(); openPromotionModal()" class="r-chip warn">🎖 QUÂN HÀM</button>
+      <button onclick="closeMobileDrawers(); openForgenModal()" class="r-chip">+ FORGEN ĐƠN VỊ</button>
+      <button onclick="closeMobileDrawers(); openHQReqModal()" class="r-chip warn">📨 CÔNG ĐIỆN HQ</button>
+      <button onclick="closeMobileDrawers(); openObjectivesModal()" class="r-chip">🎯 MỤC TIÊU (OBJ)</button>
+      <button onclick="closeMobileDrawers(); openSaveModal()" class="r-chip">💾 LƯU / TẢI SQLITE</button>
+      <button onclick="toggleAudioMute()" class="r-chip">🔊 BẬT/TẮT ÂM THANH</button>
+    </div>
+  </div>
+
+  <!-- MOBILE THUMB NAVIGATION DOCK (iPhone 13 390x844 / Honor Play 360x780) -->
+  <nav id="mobile-bottom-dock">
+    <button class="mob-dock-btn active" data-tab="map" onclick="openMobileDrawer('map')">
+      <span class="mob-ico">🗺</span><span>BẢN ĐỒ</span>
+    </button>
+    <button class="mob-dock-btn" data-tab="orbat" onclick="openMobileDrawer('orbat')">
+      <span class="mob-ico">📋</span><span>ORBAT</span>
+    </button>
+    <button class="mob-dock-btn" data-tab="unit" onclick="openMobileDrawer('unit')">
+      <span class="mob-ico">🎯</span><span>ĐƠN VỊ</span>
+    </button>
+    <button class="mob-dock-btn" data-tab="ctrl" onclick="openMobileDrawer('ctrl')">
+      <span class="mob-ico">⚙</span><span>ĐIỀU KHIỂN</span>
+    </button>
+    <button class="mob-dock-btn" data-tab="ops" onclick="openMobileDrawer('ops')">
+      <span class="mob-ico">☰</span><span>TÁC CHIẾN</span>
+    </button>
+  </nav>
+
+  <!-- Toast Thông báo -->
+  <div id="toast"></div>
+
+  <!-- ==================== 8. JAVASCRIPT SIMULATION ENGINE ==================== -->
+  <script src="./assets/js/00-static-shim.js"></script>
+  <script src="./assets/js/01-state.js"></script>
+  <script src="./assets/js/02-map.js"></script>
+  <script src="./assets/js/03-combat.js"></script>
+  <script src="./assets/js/04-engine.js"></script>
+  <script src="./assets/js/05-panels.js"></script>
+  <script src="./assets/js/06-campaign.js"></script>
+  <script src="./assets/js/07-zombie.js"></script>
+  <script src="./assets/js/08-command.js"></script>
+  <script src="./assets/js/09-units-ext.js"></script>
+  <script src="./assets/js/10-sandbox.js"></script>
+  <script src="./assets/js/11-mobile.js"></script>
+</body>
+</html>

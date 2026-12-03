@@ -44,13 +44,13 @@ DIARIES = [
 DEFAULT_ROSTER_UNITS = [
     ("u-hq305", "BCH Sư đoàn Bộ binh 305 (HQ)", "Bộ binh", "Xe chỉ huy bọc thép BTR-60PU"),
     ("u-bb1",   "Tiểu đoàn Bộ binh 1 (Trung đoàn 1)", "Bộ binh", "Xe thiết giáp BMP-1 / AK-74M"),
-    ("u-tank1", "Đại đội Tăng T-90S (Lữ đoàn 202)", "Kíp xe tăng/TG", "Xe tăng chiến đấu chủ lực T-90S"),
+    ("u-arm1",  "Tiểu đoàn Tăng Thiết giáp T-90S", "Kíp xe tăng/TG", "Xe tăng chiến đấu chủ lực T-90S"),
     ("u-art1",  "Tiểu đoàn Pháo 152mm (Lữ đoàn 368)", "Pháo - Phòng không", "Lựu pháo 152mm D-20 / Xe kéo Kamaz"),
-    ("u-sam1",  "Tiểu đoàn Phòng không S-300PMU1", "Pháo - Phòng không", "Tổ hợp Tên lửa S-300PMU1"),
-    ("u-air1",  "Phi đội Tiêm kích Su-30MK2 (e929)", "Phi công", "Tiêm kích đa năng Su-30MK2"),
-    ("u-sea1",  "Biên đội Khinh hạm Gepard 3.9", "Thủy thủ", "Tàu hộ vệ tên lửa 011 Đinh Tiên Hoàng"),
-    ("u-sub1",  "Tàu ngầm Kilo 636 (HQ-182 Hà Nội)", "Thủy thủ", "Tàu ngầm Diesel-Điện Kilo 636"),
-    ("u-log1",  "Đại đội Vận tải Hậu cần LOG-01", "Quân y & Hậu cần", "Xe tải quân sự Kamaz 6x6 / Xe cứu thương"),
+    ("u-sam1",  "Tiểu đoàn Tên lửa Phòng không S-300PMU1", "Pháo - Phòng không", "Tổ hợp Tên lửa S-300PMU1"),
+    ("u-air1",  "Biên đội Tiêm kích Su-30MK2 (Trung đoàn 929)", "Phi công", "Tiêm kích đa năng Su-30MK2"),
+    ("u-ffg1",  "Biên đội Khinh hạm Gepard 3.9 (HQ-011)", "Thủy thủ", "Tàu hộ vệ tên lửa 011 Đinh Tiên Hoàng"),
+    ("u-ssk1",  "Tàu ngầm Kilo 636 (HQ-182 Hồ Chí Minh)", "Thủy thủ", "Tàu ngầm Diesel-Điện Kilo 636"),
+    ("u-log1",  "Đại đội Vận tải Hậu cần Cơ động (LOG-01)", "Quân y & Hậu cần", "Xe tải quân sự Kamaz 6x6 / Xe cứu thương"),
     ("u-dq1",   "Đại đội Dân quân Tự vệ Đà Nẵng", "Dân quân Tự vệ", "Tổ hỏa lực vác vai & tuần tra cơ động"),
 ]
 
@@ -162,6 +162,13 @@ class StratcomDatabase:
             );
             """
         )
+        # Migrate legacy unit IDs so warship/sub/tank casualties always map to the exact unit
+        for old_id, new_id in (("u-sea1", "u-ffg1"), ("u-sub1", "u-ssk1"), ("u-tank1", "u-arm1")):
+            cur.execute("UPDATE soldiers SET unit_id = ? WHERE unit_id = ?", (new_id, old_id))
+        # Add veteran_xp column for existing databases if missing
+        cols = {r[1] for r in cur.execute("PRAGMA table_info(soldiers)").fetchall()}
+        if "veteran_xp" not in cols:
+            cur.execute("ALTER TABLE soldiers ADD COLUMN veteran_xp INTEGER NOT NULL DEFAULT 0")
         self.conn.commit()
 
     # ==================== SOLDIERS (28,000+ PERSISTENT SQLITE ROSTER) ====================
@@ -312,12 +319,27 @@ class StratcomDatabase:
             ).fetchall()
         return [dict(r) for r in rows]
 
-    def record_casualties(self, unit_id: str, unit_name: str, count: int, sim_time: str, coords: str, agent: str, biohazard: bool = False) -> Dict:
+    def record_casualties(
+        self,
+        unit_id: str,
+        unit_name: str,
+        count: int,
+        sim_time: str,
+        coords: str,
+        agent: str,
+        biohazard: bool = False,
+        destroyed: bool = False,
+        domain: str = "land",
+        attacker_dist_km: float = 50.0,
+        sub_deep: bool = False,
+    ) -> Dict:
         """
-        Persistently marks `count` healthy soldiers in SQLite as KIA / Heavy / Light (or Biohazard Infected) casualties
-        with real medical reports.
+        Persistently records realistic battle outcomes in SQLite:
+        KIA (Hy sinh), WIA (Thương nặng / Thương nhẹ), Dispersed (Tan rã — rút về tuyến sau),
+        and POW (Tù binh), with survival ratios driven by real battle context (domain, distance, depth).
+        Surviving dispersed & wounded soldiers earn combat experience (veteran_xp) and can be regrouped!
         """
-        count = max(1, min(100, int(count)))
+        count = max(1, min(120, int(count)))
         with self._lock:
             rows = self.conn.execute(
                 "SELECT stt FROM soldiers WHERE unit_id = ? AND status = 'Sẵn sàng' ORDER BY RANDOM() LIMIT ?",
@@ -331,43 +353,70 @@ class StratcomDatabase:
                 ).fetchall()
                 rows = list(rows) + list(extra)
 
-            kia = heavy = light = infected = 0
+            # Determine realistic outcome thresholds based on battle reality
+            if biohazard:
+                p_kia, p_heavy, p_light, p_disp = 0.35, 0.30, 0.12, 0.23
+            elif destroyed:
+                if domain == "sub" and sub_deep:
+                    p_kia, p_heavy, p_light, p_disp = 0.78, 0.08, 0.04, 0.06  # 4% POW
+                elif domain == "sea" or domain == "sub":
+                    p_pow = 0.14 if attacker_dist_km < 35 else 0.06
+                    p_kia, p_heavy, p_light = 0.26, 0.18, 0.16
+                    p_disp = max(0.05, 1.0 - (p_kia + p_heavy + p_light + p_pow))
+                elif domain == "air":
+                    p_kia, p_heavy, p_light, p_disp = 0.35, 0.15, 0.10, 0.25  # 15% POW
+                else:
+                    if attacker_dist_km < 18:
+                        p_kia, p_heavy, p_light, p_disp = 0.22, 0.18, 0.14, 0.26  # 20% POW
+                    else:
+                        p_kia, p_heavy, p_light, p_disp = 0.18, 0.18, 0.16, 0.44  # 4% POW
+            else:
+                p_kia, p_heavy, p_light, p_disp = 0.22, 0.30, 0.38, 0.10
+
+            kia = heavy = light = dispersed = pow_cnt = infected = 0
             updates = []
             for r in rows:
                 p = random.random()
-                if biohazard:
-                    if p < 0.35:
-                        sev = "Hy sinh"
-                        kia += 1
-                        infected += 1
-                        diag = "Biến đổi sinh học cấp tính do vết cắn tác nhân Z-Virus."
-                        concl = "Mất kiểm soát sinh học — Đã cách ly & vô hiệu hóa theo quy trình BIO-4."
-                    elif p < 0.72:
-                        sev = "Thương nặng"
-                        heavy += 1
-                        infected += 1
-                        diag = "Phơi nhiễm Z-Virus giai đoạn đầu, sốt cao & hoại tử mô cục bộ."
-                        concl = "Cách ly khẩn cấp tại buồng áp suất âm Quân y, truyền huyết thanh ức chế."
-                    else:
-                        sev = "Thương nhẹ"
-                        light += 1
-                        diag = "Vết trầy xước khi cận chiến bầy xác sống (âm tính sơ bộ Z-Virus)."
-                        concl = "Khử khuẩn cấp độ 4, theo dõi cách ly 72 giờ tại tuyến sau."
-                elif p < 0.25:
+                xp_gain = 0
+                if p < p_kia:
                     sev = "Hy sinh"
                     kia += 1
-                    diag = "Đa chấn thương nặng do mảnh đạn pháo / tên lửa công phá."
-                    concl = "Hy sinh anh dũng tại vị trí chiến đấu — Đã lập hồ sơ liệt sĩ."
-                elif p < 0.60:
+                    if biohazard:
+                        infected += 1
+                        diag = "Biến đổi sinh học cấp tính do tác nhân Z-Virus."
+                        concl = "Mất kiểm soát sinh học — Đã vô hiệu hóa theo quy trình BIO-4."
+                    else:
+                        diag = "Chấn thương chí mạng trong giao tranh ác liệt."
+                        concl = "Hy sinh anh dũng tại vị trí chiến đấu — Đã lập hồ sơ liệt sĩ."
+                elif p < p_kia + p_heavy:
                     sev = "Thương nặng"
                     heavy += 1
-                    diag = "Chấn thương ngực / chi dưới do sóng xung kích."
-                    concl = "Cấp cứu tại Trạm Quân y Sư đoàn, chuyển tuyến Bệnh viện Quân y 17."
-                else:
+                    xp_gain = random.randint(25, 45)
+                    if biohazard:
+                        infected += 1
+                        diag = "Phơi nhiễm Z-Virus giai đoạn đầu, đang điều trị huyết thanh."
+                        concl = "Cách ly khẩn cấp tại tuyến Quân y, có thể tái biên chế sau hồi phục."
+                    else:
+                        diag = "Chấn thương nặng do mảnh đạn / sóng xung kích khi đơn vị bị đánh trúng."
+                        concl = "Cấp cứu tại Bệnh viện Quân y tuyến sau — có thể gom về đơn vị mới sau hồi phục."
+                elif p < p_kia + p_heavy + p_light:
                     sev = "Thương nhẹ"
                     light += 1
-                    diag = "Vết thương phần mềm do mảnh văng."
-                    concl = "Băng bó tại chỗ, điều trị 5-7 ngày có thể trở lại đội ngũ."
+                    xp_gain = random.randint(30, 50)
+                    diag = "Vết thương phần mềm do mảnh văng / nhảy dù / thoát hiểm."
+                    concl = "Băng bó tại trạm Quân y — sẵn sàng gom tái biên chế với kinh nghiệm thực chiến cao."
+                elif p < p_kia + p_heavy + p_light + p_disp:
+                    sev = "Tan rã"
+                    dispersed += 1
+                    xp_gain = random.randint(40, 65)
+                    diag = "Sống sót sau khi đơn vị mất sức chiến đấu, chủ động phá vây / được cứu hộ về tuyến sau."
+                    concl = "Đang tập kết tại hậu cứ — Sẵn sàng gom vào đơn vị mới (Cựu binh dày dạn kinh nghiệm)."
+                else:
+                    sev = "Tù binh (POW)"
+                    pow_cnt += 1
+                    xp_gain = random.randint(15, 30)
+                    diag = "Bị lực lượng đối phương cô lập và bắt giữ khi đơn vị bị đánh tan."
+                    concl = "Đang bị giam giữ (POW) — Chờ chiến dịch giải cứu hoặc trao trả tù binh."
 
                 med = {
                     "time": sim_time,
@@ -376,10 +425,95 @@ class StratcomDatabase:
                     "diagnosis": diag,
                     "conclusion": concl,
                 }
-                updates.append((sev, json.dumps(med, ensure_ascii=False), r["stt"]))
-            self.conn.executemany("UPDATE soldiers SET status = ?, med_report_json = ? WHERE stt = ?", updates)
+                updates.append((sev, json.dumps(med, ensure_ascii=False), xp_gain, r["stt"]))
+
+            self.conn.executemany(
+                "UPDATE soldiers SET status = ?, med_report_json = ?, veteran_xp = MIN(100, veteran_xp + ?) WHERE stt = ?",
+                updates,
+            )
             self.conn.commit()
-        return {"kia": kia, "heavy": heavy, "light": light, "infected": infected, "total": kia + heavy + light}
+        total = kia + heavy + light + dispersed + pow_cnt
+        surv_pct = round(((total - kia) / max(1, total)) * 100.0, 1)
+        return {
+            "kia": kia,
+            "heavy": heavy,
+            "light": light,
+            "dispersed": dispersed,
+            "pow": pow_cnt,
+            "infected": infected,
+            "total": total,
+            "survival_pct": surv_pct,
+        }
+
+    def get_regroup_pool(self) -> Dict:
+        with self._lock:
+            row = self.conn.execute(
+                """
+                SELECT
+                    COUNT(*) AS available,
+                    SUM(CASE WHEN status = 'Tan rã' THEN 1 ELSE 0 END) AS dispersed,
+                    SUM(CASE WHEN status IN ('Thương nhẹ', 'Thương nặng') THEN 1 ELSE 0 END) AS wounded,
+                    ROUND(AVG(veteran_xp)) AS avg_xp
+                FROM soldiers
+                WHERE status IN ('Tan rã', 'Thương nhẹ', 'Thương nặng')
+                """
+            ).fetchone()
+        return {
+            "available": int(row["available"] or 0),
+            "dispersed": int(row["dispersed"] or 0),
+            "wounded": int(row["wounded"] or 0),
+            "avg_xp": int(row["avg_xp"] or 0),
+        }
+
+    def regroup_veterans(self, target_unit_id: str, target_unit_name: str, count: int = 30, sim_time: str = "") -> Dict:
+        """
+        Regroups surviving Dispersed & recovered Wounded veterans into a target unit in SQLite.
+        They retain & boost their combat experience (veteran_xp) and morale!
+        """
+        count = max(1, min(300, int(count)))
+        with self._lock:
+            rows = self.conn.execute(
+                """
+                SELECT stt, status, veteran_xp FROM soldiers
+                WHERE status IN ('Tan rã', 'Thương nhẹ', 'Thương nặng')
+                ORDER BY CASE WHEN status = 'Tan rã' THEN 0 WHEN status = 'Thương nhẹ' THEN 1 ELSE 2 END, veteran_xp DESC
+                LIMIT ?
+                """,
+                (count,),
+            ).fetchall()
+            if not rows:
+                return {"ok": False, "regrouped": 0, "avg_xp": 0, "message": "Không có binh sĩ Tan rã / Thương binh hồi phục nào để gom!"}
+
+            updates = []
+            xp_sum = 0
+            for r in rows:
+                new_xp = min(100, int(r["veteran_xp"] or 30) + 10)
+                xp_sum += new_xp
+                diary = f"[{sim_time}] Cựu binh ({r['status']}) tái biên chế vào {target_unit_name} (Kinh nghiệm thực chiến XP {new_xp}/100)."
+                updates.append((target_unit_id, target_unit_name, new_xp, diary, r["stt"]))
+
+            self.conn.executemany(
+                """
+                UPDATE soldiers
+                SET status = 'Sẵn sàng',
+                    unit_id = ?,
+                    unit_name = ?,
+                    veteran_xp = ?,
+                    morale = MIN(100, morale + 6),
+                    emotion = 'Cựu binh dày dạn trận mạc',
+                    diary = ?
+                WHERE stt = ?
+                """,
+                updates,
+            )
+            self.conn.commit()
+        return {
+            "ok": True,
+            "regrouped": len(rows),
+            "avg_xp": round(xp_sum / len(rows)),
+            "target_unit_id": target_unit_id,
+            "target_unit_name": target_unit_name,
+        }
 
     def reset_all_casualties(self) -> None:
         with self._lock:
@@ -470,6 +604,7 @@ class StratcomDatabase:
             "morale": d["morale"],
             "diary": d["diary"],
             "fav": d["fav"],
+            "veteranXp": int(d.get("veteran_xp") or 0),
             "medReport": d["medReport"],
         }
 

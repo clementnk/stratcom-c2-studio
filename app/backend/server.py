@@ -387,6 +387,9 @@ def make_handler(ctx: StratcomAppContext):
             if path == "/api/soldiers/summary":
                 return self._send_json({"summary": ctx.db.get_soldier_summary()})
 
+            if path == "/api/soldiers/regroup-pool":
+                return self._send_json(ctx.db.get_regroup_pool())
+
             m = SOLDIER_RE.match(path)
             if m:
                 s = ctx.db.get_soldier(int(m.group(1)))
@@ -538,6 +541,20 @@ def make_handler(ctx: StratcomAppContext):
                         coords=str(body.get("coords", "")),
                         agent=str(body.get("agent", "Hỏa lực đối phương")),
                         biohazard=bool(body.get("biohazard", False)),
+                        destroyed=bool(body.get("destroyed", False)),
+                        domain=str(body.get("domain", "land")),
+                        attacker_dist_km=_f(body, "attacker_dist_km", 50.0),
+                        sub_deep=bool(body.get("sub_deep", False)),
+                    )
+                )
+
+            if path == "/api/soldiers/regroup":
+                return self._send_json(
+                    ctx.db.regroup_veterans(
+                        target_unit_id=str(body.get("target_unit_id", "")),
+                        target_unit_name=str(body.get("target_unit_name", "Đơn vị tái biên chế")),
+                        count=_i(body, "count", 30),
+                        sim_time=str(body.get("sim_time", "")),
                     )
                 )
 
@@ -627,7 +644,8 @@ def make_handler(ctx: StratcomAppContext):
 
 def start_server(port: int = 0) -> tuple[ThreadingHTTPServer, int, StratcomAppContext]:
     ctx = StratcomAppContext()
-    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(ctx))
+    host = os.environ.get("STRATCOM_HOST", "127.0.0.1") or "127.0.0.1"
+    server = ThreadingHTTPServer((host, port), make_handler(ctx))
     server.daemon_threads = True
     actual_port = server.server_address[1]
     return server, actual_port, ctx

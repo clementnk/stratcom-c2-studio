@@ -313,6 +313,26 @@ function openMapContextMenu(x, y, latlng, clickedUnit, clickedBridge = null) {
         <span>Tập trung hỏa lực toàn mặt trận</span><span>ALL</span>
       </button>
     `;
+  } else if (SIM.sandboxMode && clickedUnit && clickedUnit.side !== 'hostile' && sel && sel.side === 'hostile') {
+    title.textContent = `MỤC TIÊU PHE XANH: ${clickedUnit.callsign}`;
+    box.innerHTML = `
+      <button class="ctx-item text-red-400 font-bold" onclick="assignAttackTarget('${sel.id}', '${clickedUnit.id}'); hideContextMenu()">
+        <span>🎯 Phe Đỏ (${sel.callsign}) khóa & bắn ${clickedUnit.callsign}</span><span>FIRE</span>
+      </button>
+    `;
+  } else if (SIM.sandboxMode && sel && sel.side === 'hostile') {
+    title.textContent = `LỆNH PHE ĐỎ (SANDBOX): ${sel.callsign}`;
+    box.innerHTML = `
+      <button class="ctx-item text-red-400 font-bold" onclick="ctxIssueCO2('ATTACK')">
+        <span>Di chuyển / Tiến công tới điểm này${sel.domain === 'land' ? ' (Bám đường OSM)' : ''}</span><span>MOVE</span>
+      </button>
+      <button class="ctx-item text-[#FCD34D]" onclick="holdUnitPosition('${sel.id}'); hideContextMenu()">
+        <span>Dừng tại chỗ / Hủy lộ trình</span><span>HOLD</span>
+      </button>
+      <button class="ctx-item text-red-300" onclick="deleteSandboxUnit('${sel.id}'); hideContextMenu()">
+        <span>Xóa đơn vị Phe Đỏ này</span><span>DEL</span>
+      </button>
+    `;
   } else if (sel && sel.side !== 'hostile') {
     title.textContent = `LỆNH CO2 CHO ${sel.callsign}`;
     box.innerHTML = `
@@ -345,10 +365,14 @@ function hideContextMenu() {
 
 async function ctxIssueCO2(orderType) {
   hideContextMenu();
-  const u = UNITS.find(x => x.id === SIM.selectedUnitId && x.side !== 'hostile' && x.hp > 0);
+  const u = UNITS.find(x => x.id === SIM.selectedUnitId && x.hp > 0 && (x.side !== 'hostile' || SIM.sandboxMode));
   if (!u || !ctxLatLng) return;
 
-  const atSea = isPointAtSea(ctxLatLng.lat, ctxLatLng.lng);
+  let atSea = isPointAtSea(ctxLatLng.lat, ctxLatLng.lng);
+  try {
+    const ev = await fetch(`/api/dem/elevation?lat=${ctxLatLng.lat.toFixed(4)}&lng=${ctxLatLng.lng.toFixed(4)}`).then(r => r.json());
+    if (typeof ev.elevation_m === 'number' && ev.elevation_m > 1.5) atSea = false;
+  } catch (e) {}
   if (u.domain === 'land' && atSea) {
     showToast(`Lệnh bị hủy: ${u.callsign} là đơn vị Lục quân, không thể cơ động ra ngoài biển!`);
     return;
@@ -369,6 +393,17 @@ async function ctxIssueCO2(orderType) {
   if (!routedOk) return;
 
   u.attackTargetId = null;
+  if (SIM.sandboxMode && u.side === 'hostile') {
+    u.orderDelaySec = 0;
+    u.prepTotalSec = 0;
+    u.prepRemSec = 0;
+    u.order = `Cơ động Phe Đỏ tới ${ctxLatLng.lat.toFixed(2)}N, ${ctxLatLng.lng.toFixed(2)}E`;
+    u.status = 'Đang cơ động (Phe Đỏ - Sandbox)';
+    SFX.ping();
+    addC2Log(`[🎮 SANDBOX PHE ĐỎ] ${u.callsign} cơ động tới ${ctxLatLng.lat.toFixed(2)}N, ${ctxLatLng.lng.toFixed(2)}E.`);
+    renderAllUnitsOnMap();
+    return;
+  }
   const cmdMod = getCommanderOrderModifiers(u);
   u.orderDelaySec = Math.max(4, Math.round(18 * cmdMod.delayMult));
   u.prepTotalSec = Math.max(60, Math.round((u.domain === 'air' ? 360 : 600) * wx.prepMult * cmdMod.prepMult));

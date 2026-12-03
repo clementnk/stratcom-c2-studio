@@ -34,7 +34,54 @@ function panMapTo(lat, lng) {
 }
 
 function flyMapTo(lat, lng, zoom) {
-  if (map) map.flyTo({ center: [lng, lat], zoom: Math.max(4, zoom - 0.5), duration: 750 });
+  if (map) map.flyTo({ center: [lng, lat], zoom: Math.max(2.5, Math.min(16.5, zoom - 0.5)), duration: 750 });
+}
+
+function zoomMapBy(delta) {
+  if (!map) return;
+  const target = Math.max(2.5, Math.min(16.5, map.getZoom() + delta));
+  map.easeTo({ zoom: target, duration: 260 });
+}
+
+function setMapZoom(z) {
+  if (!map) return;
+  map.easeTo({ zoom: Math.max(2.5, Math.min(16.5, z)), duration: 420 });
+}
+
+function updateTacticalGrid() {
+  if (!map || !mapLoaded) return;
+  const src = map.getSource('tactical-grid');
+  if (!src) return;
+  const z = map.getZoom();
+  const zEl = document.getElementById('hud-zoom-val');
+  if (zEl) zEl.textContent = `Z${z.toFixed(1)}`;
+
+  // Adaptive resolution-independent tactical coordinate grid (always crisp at z=2.5..16.5)
+  const step = z < 5.5 ? 2.0 : (z < 7.5 ? 1.0 : (z < 9.5 ? 0.5 : (z < 11.5 ? 0.2 : (z < 13.5 ? 0.05 : 0.01))));
+  const b = map.getBounds();
+  const minLng = Math.floor(b.getWest() / step) * step;
+  const maxLng = Math.ceil(b.getEast() / step) * step;
+  const minLat = Math.floor(b.getSouth() / step) * step;
+  const maxLat = Math.ceil(b.getNorth() / step) * step;
+
+  const features = [];
+  let count = 0;
+  for (let lng = minLng; lng <= maxLng + 1e-6 && count < 60; lng += step, count++) {
+    features.push({
+      type: 'Feature',
+      properties: {},
+      geometry: { type: 'LineString', coordinates: [[lng, minLat], [lng, maxLat]] }
+    });
+  }
+  count = 0;
+  for (let lat = minLat; lat <= maxLat + 1e-6 && count < 60; lat += step, count++) {
+    features.push({
+      type: 'Feature',
+      properties: {},
+      geometry: { type: 'LineString', coordinates: [[minLng, lat], [maxLng, lat]] }
+    });
+  }
+  src.setData({ type: 'FeatureCollection', features });
 }
 
 function initMapLibreMap() {
@@ -47,8 +94,8 @@ function initMapLibreMap() {
     container: 'map',
     center: [108.42, 16.12],
     zoom: 8.4,
-    minZoom: 4,
-    maxZoom: 13.5,
+    minZoom: 2.5,
+    maxZoom: 16.5,
     attributionControl: true,
     style: {
       version: 8,
@@ -61,7 +108,12 @@ function initMapLibreMap() {
       },
       layers: [
         { id: 'bg-sea', type: 'background', paint: { 'background-color': '#0A1018' } },
-        { id: 'vn-terrain', type: 'raster', source: 'vn-pmtiles', paint: { 'raster-fade-duration': 0 } }
+        {
+          id: 'vn-terrain',
+          type: 'raster',
+          source: 'vn-pmtiles',
+          paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' }
+        }
       ]
     }
   });
@@ -72,6 +124,7 @@ function initMapLibreMap() {
     mapLoaded = true;
 
     // GPU-accelerated GeoJSON vector sources
+    map.addSource('tactical-grid', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addSource('osm-roads', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addSource('control-zones', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addSource('alife-zones', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
@@ -83,6 +136,12 @@ function initMapLibreMap() {
     map.addSource('proj-trails', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addSource('proj-heads', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addSource('impact-flashes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+
+    // 0. Crisp Resolution-Independent Tactical Graticule Grid
+    map.addLayer({
+      id: 'tactical-grid-line', type: 'line', source: 'tactical-grid',
+      paint: { 'line-color': '#94B94F', 'line-width': 0.7, 'line-opacity': 0.16 }
+    });
 
     // 1. Control Zones
     map.addLayer({
@@ -229,6 +288,7 @@ function initMapLibreMap() {
     renderALifeZones();
     await refreshRoadsAndBridges();
     renderAllUnitsOnMap();
+    updateTacticalGrid();
   });
 
   map.on('mousemove', (e) => {
@@ -251,10 +311,22 @@ function initMapLibreMap() {
   });
 
   map.on('move', scheduleLayoutATCLabels);
+  map.on('moveend', updateTacticalGrid);
+  map.on('zoom', updateTacticalGrid);
   map.on('zoomend', scheduleLayoutATCLabels);
 
   map.on('click', (e) => {
     hideContextMenu();
+    if (typeof MOBILE_MOVE_MODE !== 'undefined' && MOBILE_MOVE_MODE) {
+      ctxLatLng = { lat: e.lngLat.lat, lng: e.lngLat.lng };
+      toggleMobileMoveMode(false);
+      ctxIssueCO2('ATTACK');
+      return;
+    }
+    if (SIM.sandboxMode && SIM.sandboxSpawnType) {
+      spawnSandboxUnitAt(e.lngLat.lat, e.lngLat.lng);
+      return;
+    }
     if (SIM.losMode) {
       handleLosClick({ lat: e.lngLat.lat, lng: e.lngLat.lng });
     }
@@ -734,10 +806,13 @@ function renderAllUnitsOnMap() {
       container.innerHTML = html;
       container.addEventListener('click', (ev) => {
         ev.stopPropagation();
-        if (SIM.targetingMode && u.side === 'hostile') {
-          assignAttackTarget(SIM.selectedUnitId, u.id);
-          toggleTargetMode(false);
-          return;
+        if (SIM.targetingMode) {
+          const selU = UNITS.find(x => x.id === SIM.selectedUnitId && x.hp > 0);
+          if (selU && selU.side !== u.side) {
+            assignAttackTarget(selU.id, u.id);
+            toggleTargetMode(false);
+            return;
+          }
         }
         selectUnit(u.id);
       });
